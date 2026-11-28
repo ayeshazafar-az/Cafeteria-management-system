@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/cart_provider.dart';
+import '../../../core/providers/favorites_provider.dart';
+import '../../../core/utils/feedback_helper.dart';
 import '../widgets/dish_customization_sheet.dart';
 import '../widgets/floating_cart_bar.dart';
 
@@ -30,6 +32,17 @@ class CampusDishSearchItem {
     this.isAvailable = true,
     this.isPopular = false,
   });
+
+  FavoriteDish toFavoriteDish() => FavoriteDish(
+        id: id,
+        name: name,
+        description: description,
+        shopId: shopId,
+        shopName: shopName,
+        category: category,
+        price: price,
+        prepMinutes: prepMinutes,
+      );
 }
 
 class StudentGlobalSearchScreen extends StatefulWidget {
@@ -210,6 +223,7 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final cartProvider = Provider.of<CartProvider>(context);
+    final favoritesProvider = Provider.of<FavoritesProvider>(context);
     final dishes = _filteredDishes;
 
     return Scaffold(
@@ -243,7 +257,6 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
               ),
             ),
           ),
-
           SizedBox(
             height: 44,
             child: ListView.builder(
@@ -278,7 +291,6 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
               },
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
@@ -290,7 +302,7 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
                     style: TextStyle(fontSize: 11),
                   ),
                   selected: _onlyAvailable,
-                  selectedColor: Colors.green.withOpacity(0.2),
+                  selectedColor: Colors.green.withValues(alpha: 0.2),
                   checkmarkColor: Colors.green,
                   onSelected: (val) {
                     setState(() => _onlyAvailable = val);
@@ -317,7 +329,6 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
             ),
           ),
           const Divider(height: 1),
-
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Row(
@@ -356,7 +367,6 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
               ],
             ),
           ),
-
           Expanded(
             child: dishes.isEmpty
                 ? Center(
@@ -392,6 +402,7 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
                     itemCount: dishes.length,
                     itemBuilder: (context, index) {
                       final dish = dishes[index];
+                      final isFav = favoritesProvider.isFavorite(dish.id);
                       final matchingCount = cartProvider.items.values
                           .where((item) => item.id.startsWith(dish.id))
                           .fold<int>(0, (sum, item) => sum + item.quantity);
@@ -488,27 +499,39 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
                                       ],
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    icon: Icon(
+                                      isFav
+                                          ? Icons.favorite_rounded
+                                          : Icons.favorite_border_rounded,
+                                      color: isFav ? Colors.red : Colors.grey,
+                                      size: 22,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade100,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      dish.category,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.grey.shade700,
-                                      ),
-                                    ),
+                                    tooltip: isFav
+                                        ? 'Remove from Favorites'
+                                        : 'Save to Favorites',
+                                    onPressed: () {
+                                      FeedbackHelper.triggerSelectionClick();
+                                      favoritesProvider.toggleFavorite(
+                                        dish.toFavoriteDish(),
+                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            isFav
+                                                ? 'Removed ${dish.name} from favorites'
+                                                : 'Saved ${dish.name} to favorites!',
+                                          ),
+                                          duration: const Duration(seconds: 1),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 4),
                               Text(
                                 dish.description,
                                 style: TextStyle(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/providers/cart_provider.dart';
+import 'core/providers/favorites_provider.dart';
 import 'core/providers/order_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/local_storage_service.dart';
@@ -22,6 +23,7 @@ class CafeteriaApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ChangeNotifierProvider(create: (_) => OrderProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],

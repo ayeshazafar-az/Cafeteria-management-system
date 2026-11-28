@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/providers/favorites_provider.dart';
 import '../../../core/providers/order_provider.dart';
 import '../../auth/screens/auth_screen.dart';
 import 'cafeteria_support_screen.dart';
+import 'student_favorites_screen.dart';
 import 'student_global_search_screen.dart';
 import 'student_live_tracking_screen.dart';
 import 'student_order_history_screen.dart';
@@ -20,6 +22,7 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
 
   final List<Widget> _pages = const [
     StudentGlobalSearchScreen(),
+    StudentFavoritesScreen(),
     StudentLiveTrackingScreen(),
     StudentOrderHistoryScreen(),
     CafeteriaSupportScreen(),
@@ -59,6 +62,7 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
   @override
   Widget build(BuildContext context) {
     final activeOrderCount = context.watch<OrderProvider>().activeOrders.length;
+    final favoritesCount = context.watch<FavoritesProvider>().count;
 
     return Scaffold(
       body: Stack(
@@ -95,6 +99,19 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
           ),
           NavigationDestination(
             icon: Badge(
+              isLabelVisible: favoritesCount > 0,
+              label: Text('$favoritesCount'),
+              child: const Icon(Icons.favorite_border_rounded),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: favoritesCount > 0,
+              label: Text('$favoritesCount'),
+              child: const Icon(Icons.favorite_rounded),
+            ),
+            label: 'Favorites',
+          ),
+          NavigationDestination(
+            icon: Badge(
               isLabelVisible: activeOrderCount > 0,
               label: Text('$activeOrderCount'),
               child: const Icon(Icons.timer_outlined),
@@ -104,7 +121,7 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
               label: Text('$activeOrderCount'),
               child: const Icon(Icons.timer_rounded),
             ),
-            label: 'Live Track',
+            label: 'Track',
           ),
           const NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),
