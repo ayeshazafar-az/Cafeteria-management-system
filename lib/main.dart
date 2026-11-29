@@ -7,6 +7,7 @@ import 'core/providers/order_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/local_storage_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/network_status_banner.dart';
 import 'features/auth/screens/auth_screen.dart';
 
 void main() async {
@@ -35,6 +36,11 @@ class CafeteriaApp extends StatelessWidget {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
+            builder: (context, child) {
+              return NetworkStatusBanner(
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: const AuthScreen(),
           );
         },
