@@ -3,6 +3,7 @@ import '../../auth/screens/auth_screen.dart';
 import 'vendor_analytics_screen.dart';
 import 'vendor_kds_screen.dart';
 import 'vendor_menu_management_screen.dart';
+import 'vendor_profile_screen.dart';
 import 'vendor_schedule_screen.dart';
 
 class VendorMainScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _VendorMainScreenState extends State<VendorMainScreen> {
     VendorMenuManagementScreen(),
     VendorAnalyticsScreen(),
     VendorScheduleScreen(),
+    VendorProfileScreen(),
   ];
 
   void _signOut() {
@@ -40,7 +42,7 @@ class _VendorMainScreenState extends State<VendorMainScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) {
-          if (index == 4) {
+          if (index == 5) {
             _signOut();
             return;
           }
@@ -50,7 +52,7 @@ class _VendorMainScreenState extends State<VendorMainScreen> {
           NavigationDestination(
             icon: Icon(Icons.soup_kitchen_outlined),
             selectedIcon: Icon(Icons.soup_kitchen_rounded),
-            label: 'Live KDS',
+            label: 'KDS',
           ),
           NavigationDestination(
             icon: Icon(Icons.restaurant_menu_outlined),
@@ -66,6 +68,11 @@ class _VendorMainScreenState extends State<VendorMainScreen> {
             icon: Icon(Icons.schedule_outlined),
             selectedIcon: Icon(Icons.schedule_rounded),
             label: 'Hours',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.store_outlined),
+            selectedIcon: Icon(Icons.store_rounded),
+            label: 'Profile',
           ),
           NavigationDestination(
             icon: Icon(Icons.logout_rounded, color: Colors.red),

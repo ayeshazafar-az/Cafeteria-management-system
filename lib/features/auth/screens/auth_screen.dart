@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import '../../../core/providers/theme_provider.dart';
 import 'package:flutter/material.dart';
 
 import '../../admin/screens/admin_dashboard_screen.dart';
@@ -94,6 +96,25 @@ class _AuthScreenState extends State<AuthScreen> {
     final primaryColor = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        actions: [
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) {
+              final isDark = themeProvider.themeMode == ThemeMode.dark;
+              return IconButton(
+                tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                icon: Icon(
+                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                ),
+                onPressed: () => themeProvider.toggleTheme(!isDark),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -320,3 +341,4 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 }
+
