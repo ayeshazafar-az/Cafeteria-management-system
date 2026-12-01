@@ -5,6 +5,7 @@ import '../../../core/providers/favorites_provider.dart';
 import '../../../core/providers/order_provider.dart';
 import '../../auth/screens/auth_screen.dart';
 import 'cafeteria_support_screen.dart';
+import 'notification_center_screen.dart';
 import 'student_favorites_screen.dart';
 import 'student_global_search_screen.dart';
 import 'student_live_tracking_screen.dart';
@@ -27,6 +28,15 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
     StudentOrderHistoryScreen(),
     CafeteriaSupportScreen(),
   ];
+
+  void _openNotifications() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const NotificationCenterScreen(),
+      ),
+    );
+  }
 
   void _confirmSignOut() {
     showDialog(
@@ -61,8 +71,16 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeOrderCount = context.watch<OrderProvider>().activeOrders.length;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final activeOrders = context.watch<OrderProvider>().activeOrders;
+    final activeOrderCount = activeOrders.length;
+    final readyOrderCount = activeOrders
+        .where((o) => o.status.toLowerCase() == 'ready')
+        .length;
     final favoritesCount = context.watch<FavoritesProvider>().count;
+
+    // Show badge for ready orders plus 2 default cafeteria promo/system alerts
+    final alertBadgeCount = readyOrderCount + 2;
 
     return Scaffold(
       body: Stack(
@@ -74,14 +92,41 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
           Positioned(
             top: MediaQuery.of(context).padding.top + 8,
             right: 12,
-            child: Material(
-              color: Colors.red.shade50,
-              shape: const CircleBorder(),
-              child: IconButton(
-                icon: const Icon(Icons.logout_rounded, color: Colors.red, size: 19),
-                tooltip: 'Sign Out',
-                onPressed: _confirmSignOut,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Material(
+                  color: primaryColor.withValues(alpha: 0.12),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    icon: Badge(
+                      isLabelVisible: alertBadgeCount > 0,
+                      label: Text('$alertBadgeCount'),
+                      child: Icon(
+                        Icons.notifications_outlined,
+                        color: primaryColor,
+                        size: 20,
+                      ),
+                    ),
+                    tooltip: 'Notifications & Alerts',
+                    onPressed: _openNotifications,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: Colors.red.shade50,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.logout_rounded,
+                      color: Colors.red,
+                      size: 19,
+                    ),
+                    tooltip: 'Sign Out',
+                    onPressed: _confirmSignOut,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
