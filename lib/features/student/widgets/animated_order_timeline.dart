@@ -73,7 +73,7 @@ class AnimatedOrderTimeline extends StatelessWidget {
                             borderRadius: BorderRadius.circular(2),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.green.withOpacity(0.4),
+                                color: Colors.green.withValues(alpha: 0.4),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
@@ -94,7 +94,7 @@ class AnimatedOrderTimeline extends StatelessWidget {
                       stepIndex: 0,
                       label: 'Placed',
                       icon: Icons.receipt_long_rounded,
-                      activeColor: Colors.blue,
+                      activeThumbColor: Colors.blue,
                     ),
                     _buildStepNode(
                       context,
@@ -147,7 +147,7 @@ class AnimatedOrderTimeline extends StatelessWidget {
             boxShadow: isCurrent
                 ? [
                     BoxShadow(
-                      color: activeColor.withOpacity(0.4),
+                      color: activeColor.withValues(alpha: 0.4),
                       blurRadius: 10,
                       spreadRadius: 3,
                     ),

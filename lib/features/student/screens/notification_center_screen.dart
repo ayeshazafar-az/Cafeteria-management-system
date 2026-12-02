@@ -174,7 +174,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                     ),
                     color: Theme.of(
                       context,
-                    ).colorScheme.primaryContainer.withOpacity(0.3),
+                    ).colorScheme.primaryContainer.withValues(alpha: 0.3),
                     child: Text(
                       'You have $unreadCount unread ${unreadCount == 1 ? 'alert' : 'alerts'}',
                       style: TextStyle(
@@ -200,7 +200,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                           side: BorderSide(
                             color: item.isRead
                                 ? Colors.transparent
-                                : iconColor.withOpacity(0.5),
+                                : iconColor.withValues(alpha: 0.5),
                             width: 1,
                           ),
                         ),
@@ -210,7 +210,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                             vertical: 8,
                           ),
                           leading: CircleAvatar(
-                            backgroundColor: iconColor.withOpacity(0.15),
+                            backgroundColor: iconColor.withValues(alpha: 0.15),
                             child: Icon(
                               _getIconForType(item.type),
                               color: iconColor,
@@ -248,7 +248,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                                 fontSize: 12,
                                 color: Theme.of(
                                   context,
-                                ).textTheme.bodyMedium?.color?.withOpacity(0.8),
+                                ).textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
                               ),
                             ),
                           ),

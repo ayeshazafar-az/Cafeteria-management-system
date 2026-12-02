@@ -204,7 +204,7 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                             label: 'Placed',
                             icon: Icons.receipt_rounded,
                             isActive: currentStep >= 0,
-                            activeColor: primaryColor,
+                            activeThumbColor: primaryColor,
                           ),
                           _buildStageConnector(
                             isActive: currentStep >= 1,

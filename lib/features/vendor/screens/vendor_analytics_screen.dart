@@ -449,7 +449,7 @@ class _VendorAnalyticsScreenState extends State<VendorAnalyticsScreen> {
                                       ? Theme.of(context).colorScheme.primary
                                       : Theme.of(
                                           context,
-                                        ).colorScheme.primary.withOpacity(0.3),
+                                        ).colorScheme.primary.withValues(alpha: 0.3),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                               ),
@@ -602,7 +602,7 @@ class _VendorAnalyticsScreenState extends State<VendorAnalyticsScreen> {
                     leading: CircleAvatar(
                       backgroundColor: Theme.of(
                         context,
-                      ).colorScheme.primaryContainer.withOpacity(0.5),
+                      ).colorScheme.primaryContainer.withValues(alpha: 0.5),
                       child: Text(
                         '#${index + 1}',
                         style: TextStyle(

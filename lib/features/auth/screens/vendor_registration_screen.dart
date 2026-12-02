@@ -150,9 +150,9 @@ class _VendorRegistrationScreenState extends State<VendorRegistrationScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.1),
+                color: Colors.green.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.green.withOpacity(0.3)),
+                border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,9 +209,9 @@ class _VendorRegistrationScreenState extends State<VendorRegistrationScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.1),
+                  color: primaryColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: primaryColor.withOpacity(0.25)),
+                  border: Border.all(color: primaryColor.withValues(alpha: 0.25)),
                 ),
                 child: Row(
                   children: [
@@ -477,8 +477,8 @@ class _VendorRegistrationScreenState extends State<VendorRegistrationScreen> {
                     return ListTile(
                       leading: CircleAvatar(
                         backgroundColor: isUploaded
-                            ? Colors.green.withOpacity(0.15)
-                            : Colors.grey.withOpacity(0.15),
+                            ? Colors.green.withValues(alpha: 0.15)
+                            : Colors.grey.withValues(alpha: 0.15),
                         child: Icon(
                           isUploaded
                               ? Icons.check_circle_rounded

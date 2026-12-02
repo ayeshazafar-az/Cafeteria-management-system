@@ -56,7 +56,7 @@ class _OrderRatingDialogState extends State<OrderRatingDialog> {
             // Header Icon & Title
             CircleAvatar(
               radius: 28,
-              backgroundColor: primaryColor.withOpacity(0.1),
+              backgroundColor: primaryColor.withValues(alpha: 0.1),
               child: Icon(Icons.star_rounded, color: primaryColor, size: 32),
             ),
             const SizedBox(height: 12),
@@ -125,7 +125,7 @@ class _OrderRatingDialogState extends State<OrderRatingDialog> {
                 return FilterChip(
                   label: Text(tag, style: const TextStyle(fontSize: 12)),
                   selected: isSelected,
-                  selectedColor: primaryColor.withOpacity(0.2),
+                  selectedColor: primaryColor.withValues(alpha: 0.2),
                   checkmarkColor: primaryColor,
                   onSelected: (selected) {
                     setState(() {

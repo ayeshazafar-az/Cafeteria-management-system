@@ -86,7 +86,7 @@ class _VendorKdsScreenState extends State<VendorKdsScreen> {
                 'LIVE QUEUE',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
               ),
-              backgroundColor: Colors.green.withOpacity(0.12),
+              backgroundColor: Colors.green.withValues(alpha: 0.12),
               side: BorderSide.none,
             ),
           ),
@@ -222,9 +222,9 @@ class _VendorKdsScreenState extends State<VendorKdsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Column(
           children: [
@@ -269,7 +269,7 @@ class _VendorKdsScreenState extends State<VendorKdsScreen> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: isDelayed ? Colors.red : accentColor.withOpacity(0.45),
+          color: isDelayed ? Colors.red : accentColor.withValues(alpha: 0.45),
           width: isDelayed ? 1.8 : 1.2,
         ),
       ),
@@ -290,7 +290,7 @@ class _VendorKdsScreenState extends State<VendorKdsScreen> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.15),
+                        color: accentColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -333,7 +333,7 @@ class _VendorKdsScreenState extends State<VendorKdsScreen> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.12),
+                        color: accentColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(

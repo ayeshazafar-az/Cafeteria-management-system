@@ -87,7 +87,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               color: Theme.of(context)
                   .colorScheme
                   .primaryContainer
-                  .withOpacity(0.4),
+                  .withValues(alpha: 0.4),
               elevation: 0,
               child: Padding(
                 padding: const EdgeInsets.all(16),

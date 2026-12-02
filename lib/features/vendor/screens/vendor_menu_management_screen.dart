@@ -691,7 +691,7 @@ class _VendorMenuManagementScreenState
                                   ),
                                   Switch(
                                     value: item.isAvailable,
-                                    activeColor: Colors.green,
+                                    activeThumbColor: Colors.green,
                                     onChanged: (val) =>
                                         _toggleAvailability(item, val),
                                   ),
@@ -792,9 +792,9 @@ class _VendorMenuManagementScreenState
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.25)),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
         ),
         child: Column(
           children: [

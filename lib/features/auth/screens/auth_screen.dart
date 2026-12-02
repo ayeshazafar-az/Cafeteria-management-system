@@ -130,7 +130,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     // App Brand Header
                     CircleAvatar(
                       radius: 38,
-                      backgroundColor: primaryColor.withOpacity(0.12),
+                      backgroundColor: primaryColor.withValues(alpha: 0.12),
                       child: Icon(
                         Icons.fastfood_rounded,
                         size: 40,
