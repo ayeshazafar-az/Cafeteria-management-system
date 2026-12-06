@@ -27,7 +27,23 @@ class FloatingCartBar extends StatelessWidget {
           0.0,
           (sum, item) => sum + (item.price * item.quantity),
         );
-        final shopName = items.isNotEmpty ? items.first.shopName : 'Campus Cafeteria';
+        final shopName =
+            items.isNotEmpty ? items.first.shopName : 'Campus Cafeteria';
+
+        final cartQtyMap = {
+          for (final item in items) item.id: item.quantity,
+        };
+        final dynamicMenuItems = items
+            .map(
+              (item) => {
+                'id': item.id,
+                'name': item.name,
+                'price': item.price,
+                'shopId': item.shopId,
+                'shopName': item.shopName,
+              },
+            )
+            .toList();
 
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 280),
@@ -61,8 +77,12 @@ class FloatingCartBar extends StatelessWidget {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) =>
-                                      CheckoutScreen(shopName: shopName),
+                                  builder: (context) => CheckoutScreen(
+                                    cart: cartQtyMap,
+                                    shopName: shopName,
+                                    dynamicMenuItems: dynamicMenuItems,
+                                    totalPrice: totalPrice,
+                                  ),
                                 ),
                               );
                             },
