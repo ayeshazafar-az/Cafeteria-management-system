@@ -1,11 +1,11 @@
-import 'package:provider/provider.dart';
-import '../../../core/providers/theme_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/providers/cafeteria_data_provider.dart';
+import '../../../core/providers/theme_provider.dart';
 import '../../admin/screens/admin_dashboard_screen.dart';
 import '../../student/screens/student_main_screen.dart';
 import '../../vendor/screens/vendor_main_screen.dart';
-import 'vendor_registration_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -16,84 +16,128 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _stallNameController = TextEditingController();
+  final _stallDescriptionController = TextEditingController();
+  final _cnicController = TextEditingController();
 
-  String _selectedRole = 'Student'; // 'Student', 'Vendor', 'Super Admin'
+  bool _isLoginMode = true;
   bool _obscurePassword = true;
+  bool _isSubmitting = false;
+  String _selectedRole = 'student';
+  String _selectedCategory = 'Fast Food';
 
-  final List<String> _roles = const ['Student', 'Vendor', 'Super Admin'];
-
-  @override
-  void initState() {
-    super.initState();
-    _applyDemoCredentials('Student');
-  }
+  final List<String> _categories = const [
+    'Fast Food',
+    'Desi & Rice',
+    'Snacks & Sides',
+    'Tea & Coffee',
+    'Fresh Juices & Drinks',
+  ];
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _stallNameController.dispose();
+    _stallDescriptionController.dispose();
+    _cnicController.dispose();
     super.dispose();
   }
 
-  void _applyDemoCredentials(String role) {
-    setState(() {
-      _selectedRole = role;
-      switch (role) {
-        case 'Vendor':
-          _emailController.text = 'vendor@cafeteria.edu.pk';
-          _passwordController.text = 'vendor123';
-          break;
-        case 'Super Admin':
-          _emailController.text = 'admin@cafeteria.edu.pk';
-          _passwordController.text = 'admin123';
-          break;
-        case 'Student':
-        default:
-          _emailController.text = 'ayesha@student.edu.pk';
-          _passwordController.text = 'student123';
-          break;
-      }
-    });
-  }
-
-  void _handleLogin() {
-    if (!_formKey.currentState!.validate()) return;
-
-    final email = _emailController.text.trim().toLowerCase();
-    Widget destinationScreen;
-
-    // Route based on selected role or explicit admin/vendor email prefix
-    if (_selectedRole == 'Super Admin' || email.startsWith('admin@')) {
-      destinationScreen = const AdminDashboardScreen();
-    } else if (_selectedRole == 'Vendor' || email.startsWith('vendor@')) {
-      destinationScreen = const VendorMainScreen();
-    } else {
-      destinationScreen = const StudentMainScreen();
+  void _navigateByRole(String role) {
+    Widget destination;
+    switch (role) {
+      case 'vendor':
+        destination = const VendorMainScreen();
+        break;
+      case 'admin':
+        destination = const AdminDashboardScreen();
+        break;
+      default:
+        destination = const StudentMainScreen();
     }
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => destinationScreen),
+      MaterialPageRoute(builder: (_) => destination),
     );
   }
 
-  IconData _getIconForRole(String role) {
-    switch (role) {
-      case 'Vendor':
-        return Icons.storefront_rounded;
-      case 'Super Admin':
-        return Icons.admin_panel_settings_rounded;
-      case 'Student':
-      default:
-        return Icons.school_rounded;
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSubmitting = true);
+    final dataProvider = context.read<CafeteriaDataProvider>();
+
+    if (_isLoginMode) {
+      final user = await dataProvider.login(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+
+      if (user == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Invalid email or password. Register an account first if you are new.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      _navigateByRole(user.role);
+    } else {
+      final error = await dataProvider.registerUser(
+        fullName: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        role: _selectedRole,
+        stallName:
+            _selectedRole == 'vendor' ? _stallNameController.text : null,
+        stallCategory: _selectedRole == 'vendor' ? _selectedCategory : null,
+        stallDescription:
+            _selectedRole == 'vendor' ? _stallDescriptionController.text : null,
+        cnic: _selectedRole == 'vendor' ? _cnicController.text : null,
+      );
+
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+
+      if (error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error), backgroundColor: Colors.red),
+        );
+        return;
+      }
+
+      if (_selectedRole == 'vendor') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Vendor account created! Your stall application is pending Super Admin approval.',
+            ),
+          ),
+        );
+      }
+
+      _navigateByRole(_selectedRole);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final primaryColor = theme.colorScheme.primary;
+    final registeredCount = context.watch<CafeteriaDataProvider>().users.length;
 
     return Scaffold(
       appBar: AppBar(
@@ -118,220 +162,260 @@ class _AuthScreenState extends State<AuthScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // App Brand Header
-                    CircleAvatar(
-                      radius: 38,
-                      backgroundColor: primaryColor.withValues(alpha: 0.12),
-                      child: Icon(
-                        Icons.fastfood_rounded,
-                        size: 40,
-                        color: primaryColor,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Campus Cafeteria',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Smart Food Ordering & Stall Management',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-
-                    // Role Switcher Selector
-                    const Text(
-                      'Select Portal Role',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: _roles.map((role) {
-                        final isSelected = _selectedRole == role;
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => _applyDemoCredentials(role),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                  horizontal: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? primaryColor
-                                      : Theme.of(context).cardColor,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? primaryColor
-                                        : Colors.grey.shade300,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      _getIconForRole(role),
-                                      size: 20,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : Colors.grey.shade700,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      role,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : Colors.grey.shade800,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Email Field
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (val) {
-                        if (val == null || !val.contains('@')) {
-                          return 'Please enter a valid campus email';
-                        }
-                        return null;
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Campus Email',
-                        prefixIcon: const Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Icon(
+                          Icons.restaurant_rounded,
+                          size: 46,
+                          color: primaryColor,
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Password Field
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      validator: (val) {
-                        if (val == null || val.length < 4) {
-                          return 'Password must be at least 4 characters';
-                        }
-                        return null;
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Sign In Button
-                    SizedBox(
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryColor,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: _handleLogin,
-                        icon: const Icon(Icons.login_rounded),
-                        label: Text(
-                          'Sign In as $_selectedRole',
-                          style: const TextStyle(
-                            fontSize: 16,
+                        const SizedBox(height: 12),
+                        Text(
+                          'Campus Cafeteria',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // New Vendor Booth Application Link
-                    const Divider(),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
+                        const SizedBox(height: 4),
                         Text(
-                          'Want to open a food stall?',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey.shade600,
+                          _isLoginMode
+                              ? 'Sign in with your registered account'
+                              : 'Create a real Student, Vendor, or Admin account',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        TextButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const VendorRegistrationScreen(),
-                              ),
-                            );
+                        const SizedBox(height: 20),
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment<bool>(
+                              value: true,
+                              label: Text('Sign In'),
+                              icon: Icon(Icons.login_rounded),
+                            ),
+                            ButtonSegment<bool>(
+                              value: false,
+                              label: Text('Register'),
+                              icon: Icon(Icons.person_add_alt_1_rounded),
+                            ),
+                          ],
+                          selected: {_isLoginMode},
+                          onSelectionChanged: (selection) {
+                            setState(() {
+                              _isLoginMode = selection.first;
+                            });
                           },
-                          child: const Text(
-                            'Apply for a Booth',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 20),
+                        if (!_isLoginMode) ...[
+                          Text(
+                            'Select Account Role',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SegmentedButton<String>(
+                            segments: const [
+                              ButtonSegment<String>(
+                                value: 'student',
+                                label: Text('Student'),
+                              ),
+                              ButtonSegment<String>(
+                                value: 'vendor',
+                                label: Text('Vendor'),
+                              ),
+                              ButtonSegment<String>(
+                                value: 'admin',
+                                label: Text('Admin'),
+                              ),
+                            ],
+                            selected: {_selectedRole},
+                            onSelectionChanged: (selection) {
+                              setState(() {
+                                _selectedRole = selection.first;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _nameController,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Full Name',
+                              prefixIcon: Icon(Icons.person_outline_rounded),
+                            ),
+                            validator: (val) {
+                              if (!_isLoginMode &&
+                                  (val == null || val.trim().isEmpty)) {
+                                return 'Enter your full name';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Email Address',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                          validator: (val) {
+                            if (val == null ||
+                                val.trim().isEmpty ||
+                                !val.contains('@')) {
+                              return 'Enter a valid email address';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textInputAction: _selectedRole == 'vendor' &&
+                                  !_isLoginMode
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () {
+                                setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                );
+                              },
+                            ),
+                          ),
+                          validator: (val) {
+                            if (val == null || val.length < 6) {
+                              return 'Password must be at least 6 characters';
+                            }
+                            return null;
+                          },
+                        ),
+                        if (!_isLoginMode && _selectedRole == 'vendor') ...[
+                          const SizedBox(height: 18),
+                          const Divider(),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Stall Application Details',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _stallNameController,
+                            decoration: const InputDecoration(
+                              labelText: 'Stall / Shop Name',
+                              prefixIcon: Icon(Icons.storefront_outlined),
+                            ),
+                            validator: (val) {
+                              if (_selectedRole == 'vendor' &&
+                                  (val == null || val.trim().isEmpty)) {
+                                return 'Enter your cafeteria stall name';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            initialValue: _selectedCategory,
+                            decoration: const InputDecoration(
+                              labelText: 'Primary Cuisine Category',
+                              prefixIcon: Icon(Icons.category_outlined),
+                            ),
+                            items: _categories
+                                .map(
+                                  (cat) => DropdownMenuItem(
+                                    value: cat,
+                                    child: Text(cat),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() => _selectedCategory = val);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _cnicController,
+                            decoration: const InputDecoration(
+                              labelText: 'Owner CNIC (e.g. 61101-1234567-1)',
+                              prefixIcon: Icon(Icons.badge_outlined),
+                            ),
+                            validator: (val) {
+                              if (_selectedRole == 'vendor' &&
+                                  (val == null || val.trim().isEmpty)) {
+                                return 'CNIC is required for stall verification';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _stallDescriptionController,
+                            maxLines: 2,
+                            decoration: const InputDecoration(
+                              labelText: 'Short Stall Description',
+                              prefixIcon: Icon(Icons.description_outlined),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+                        ElevatedButton(
+                          onPressed: _isSubmitting ? null : _submit,
+                          child: _isSubmitting
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  _isLoginMode
+                                      ? 'Sign In to Portal'
+                                      : 'Create Account & Enter',
+                                ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          registeredCount == 0
+                              ? 'No accounts registered yet — switch to Register to create your first Admin, Vendor, or Student account.'
+                              : '$registeredCount registered ${registeredCount == 1 ? 'user' : 'users'} saved locally.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -341,4 +425,3 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 }
-
