@@ -1,486 +1,184 @@
 import 'package:flutter/material.dart';
-import '../../../core/services/local_storage_service.dart';
-import '../../../core/utils/feedback_helper.dart';
+import 'package:provider/provider.dart';
 
-class VendorMenuItem {
-  final String id;
-  String name;
-  String description;
-  String category;
-  double price;
-  int prepMinutes;
-  bool isAvailable;
-  bool isPopular;
+import '../../../core/providers/cafeteria_data_provider.dart';
 
-  VendorMenuItem({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.category,
-    required this.price,
-    required this.prepMinutes,
-    this.isAvailable = true,
-    this.isPopular = false,
-  });
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'description': description,
-    'category': category,
-    'price': price,
-    'prepMinutes': prepMinutes,
-    'isAvailable': isAvailable,
-    'isPopular': isPopular,
-  };
-
-  factory VendorMenuItem.fromJson(Map<String, dynamic> json) {
-    return VendorMenuItem(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      description: json['description'] as String? ?? '',
-      category: json['category'] as String? ?? 'Burgers',
-      price: (json['price'] as num).toDouble(),
-      prepMinutes: json['prepMinutes'] as int? ?? 10,
-      isAvailable: json['isAvailable'] as bool? ?? true,
-      isPopular: json['isPopular'] as bool? ?? false,
-    );
-  }
-}
-
-class VendorMenuManagementScreen extends StatefulWidget {
+class VendorMenuManagementScreen extends StatelessWidget {
   const VendorMenuManagementScreen({super.key});
 
-  @override
-  State<VendorMenuManagementScreen> createState() =>
-      _VendorMenuManagementScreenState();
-}
-
-class _VendorMenuManagementScreenState
-    extends State<VendorMenuManagementScreen> {
-  static const String _menuStorageKey = 'campus_cafeteria_vendor_menu_v1';
-
-  String _selectedCategory = 'All';
-  String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
-
-  final List<String> _categories = const [
-    'All',
-    'Burgers',
-    'Snacks & Sides',
-    'Tea & Coffee',
-    'Desi',
-    'Drinks',
-  ];
-
-  final List<String> _editableCategories = const [
-    'Burgers',
-    'Snacks & Sides',
-    'Tea & Coffee',
-    'Desi',
-    'Drinks',
-  ];
-
-  List<VendorMenuItem> _menuItems = [
-    VendorMenuItem(
-      id: 'vm_1',
-      name: 'Zinger Burger',
-      description: 'Crispy fried chicken fillet with spicy mayo & lettuce',
-      category: 'Burgers',
-      price: 350.0,
-      prepMinutes: 12,
-      isAvailable: true,
-      isPopular: true,
-    ),
-    VendorMenuItem(
-      id: 'vm_2',
-      name: 'Club Sandwich',
-      description: 'Triple-decker toasted sandwich with grilled chicken & egg',
-      category: 'Burgers',
-      price: 280.0,
-      prepMinutes: 10,
-      isAvailable: true,
-      isPopular: true,
-    ),
-    VendorMenuItem(
-      id: 'vm_3',
-      name: 'Masala Fries',
-      description: 'Crispy golden fries tossed in signature chatpata spice',
-      category: 'Snacks & Sides',
-      price: 150.0,
-      prepMinutes: 8,
-      isAvailable: true,
-      isPopular: false,
-    ),
-    VendorMenuItem(
-      id: 'vm_4',
-      name: 'Doodh Patti Chai',
-      description: 'Strong cardamom milk tea brewed fresh on order',
-      category: 'Tea & Coffee',
-      price: 80.0,
-      prepMinutes: 5,
-      isAvailable: false,
-      isPopular: true,
-    ),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadMenuFromStorage();
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadMenuFromStorage() async {
-    final savedList = await LocalStorageService.loadJsonList(_menuStorageKey);
-    if (savedList != null && savedList.isNotEmpty && mounted) {
-      setState(() {
-        _menuItems = savedList.map(VendorMenuItem.fromJson).toList();
-      });
-    }
-  }
-
-  Future<void> _persistMenu() async {
-    await LocalStorageService.saveJsonList(
-      _menuStorageKey,
-      _menuItems.map((item) => item.toJson()).toList(),
-    );
-  }
-
-  List<VendorMenuItem> get _filteredItems {
-    final query = _searchQuery.trim().toLowerCase();
-    return _menuItems.where((item) {
-      final matchesCat =
-          _selectedCategory == 'All' || item.category == _selectedCategory;
-      final matchesQuery =
-          query.isEmpty ||
-          item.name.toLowerCase().contains(query) ||
-          item.description.toLowerCase().contains(query);
-      return matchesCat && matchesQuery;
-    }).toList();
-  }
-
-  void _toggleAvailability(VendorMenuItem item, bool newValue) {
-    FeedbackHelper.triggerSelectionClick();
-    setState(() {
-      item.isAvailable = newValue;
-    });
-    _persistMenu();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${item.name} marked as ${newValue ? "IN STOCK" : "SOLD OUT"}',
-        ),
-        backgroundColor: newValue ? Colors.green : Colors.orange.shade800,
-        duration: const Duration(seconds: 1),
-      ),
-    );
-  }
-
-  void _deleteItem(VendorMenuItem item) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove Dish'),
-        content: Text('Delete "${item.name}" from your stall menu?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              setState(() {
-                _menuItems.removeWhere((e) => e.id == item.id);
-              });
-              _persistMenu();
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('${item.name} removed from menu.')),
-              );
-            },
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _openDishEditorSheet({VendorMenuItem? existingItem}) {
-    final isEditing = existingItem != null;
-    final nameController = TextEditingController(
-      text: existingItem?.name ?? '',
-    );
-    final descController = TextEditingController(
-      text: existingItem?.description ?? '',
-    );
-    final priceController = TextEditingController(
-      text: existingItem != null ? existingItem.price.toStringAsFixed(0) : '',
-    );
-
-    String selectedCategory =
-        existingItem?.category ?? _editableCategories.first;
-    int prepMinutes = existingItem?.prepMinutes ?? 10;
-    bool isAvailable = existingItem?.isAvailable ?? true;
-    bool isPopular = existingItem?.isPopular ?? false;
+  void _showAddDishSheet(
+    BuildContext context,
+    CafeteriaStall stall,
+  ) {
     final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController();
+    final descController = TextEditingController();
+    final priceController = TextEditingController();
+    final prepController = TextEditingController(text: '10');
+    String selectedCategory = 'Burgers';
+
+    const categories = [
+      'Burgers',
+      'Desi',
+      'Snacks & Sides',
+      'Tea & Coffee',
+      'Drinks',
+    ];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) {
+      builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final primaryColor = Theme.of(context).colorScheme.primary;
-            final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
             return Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade400,
-                            borderRadius: BorderRadius.circular(2),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                MediaQuery.of(context).viewInsets.bottom + 24,
+              ),
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.restaurant_menu_rounded),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Add Dish to ${stall.name}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        isEditing ? 'Edit Menu Dish' : 'Add New Dish',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(sheetContext),
                         ),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: nameController,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Dish Name',
+                        hintText: 'e.g. Zinger Burger, Chicken Biryani',
                       ),
-                      const SizedBox(height: 16),
-
-                      TextFormField(
-                        controller: nameController,
-                        validator: (val) => (val == null || val.trim().isEmpty)
-                            ? 'Enter dish name'
-                            : null,
-                        decoration: InputDecoration(
-                          labelText: 'Dish Name',
-                          hintText: 'e.g., Chicken Shawarma',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'Enter dish name'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
                       ),
-                      const SizedBox(height: 12),
-
-                      TextFormField(
-                        controller: descController,
-                        maxLines: 2,
-                        decoration: InputDecoration(
-                          labelText: 'Short Description',
-                          hintText:
-                              'Ingredients, portion size, or serving note',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: priceController,
-                              keyboardType: TextInputType.number,
-                              validator: (val) {
-                                final parsed = double.tryParse(val ?? '');
-                                if (parsed == null || parsed <= 0) {
-                                  return 'Invalid price';
-                                }
-                                return null;
-                              },
-                              decoration: InputDecoration(
-                                labelText: 'Price (PKR)',
-                                prefixText: 'Rs. ',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
+                      items: categories
+                          .map(
+                            (cat) => DropdownMenuItem(
+                              value: cat,
+                              child: Text(cat),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: selectedCategory,
-                              decoration: InputDecoration(
-                                labelText: 'Category',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              items: _editableCategories.map((cat) {
-                                return DropdownMenuItem(
-                                  value: cat,
-                                  child: Text(
-                                    cat,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setModalState(() => selectedCategory = val);
-                                }
-                              },
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setModalState(() => selectedCategory = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: priceController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Estimated Prep Time:',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.remove_circle_outline),
-                                onPressed: prepMinutes > 3
-                                    ? () =>
-                                          setModalState(() => prepMinutes -= 2)
-                                    : null,
-                              ),
-                              Text(
-                                '$prepMinutes mins',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.add_circle_outline),
-                                onPressed: prepMinutes < 45
-                                    ? () =>
-                                          setModalState(() => prepMinutes += 2)
-                                    : null,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Available in Stock'),
-                        value: isAvailable,
-                        onChanged: (val) =>
-                            setModalState(() => isAvailable = val),
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Mark as Bestseller / Popular'),
-                        value: isPopular,
-                        onChanged: (val) =>
-                            setModalState(() => isPopular = val),
-                      ),
-                      const SizedBox(height: 14),
-
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                            decoration: const InputDecoration(
+                              labelText: 'Price (PKR)',
+                              hintText: '350',
                             ),
-                          ),
-                          onPressed: () {
-                            if (!formKey.currentState!.validate()) return;
-
-                            final name = nameController.text.trim();
-                            final desc = descController.text.trim();
-                            final price = double.parse(
-                              priceController.text.trim(),
-                            );
-
-                            setState(() {
-                              if (isEditing) {
-                                existingItem.name = name;
-                                existingItem.description = desc;
-                                existingItem.category = selectedCategory;
-                                existingItem.price = price;
-                                existingItem.prepMinutes = prepMinutes;
-                                existingItem.isAvailable = isAvailable;
-                                existingItem.isPopular = isPopular;
-                              } else {
-                                _menuItems.insert(
-                                  0,
-                                  VendorMenuItem(
-                                    id: 'vm_${DateTime.now().millisecondsSinceEpoch}',
-                                    name: name,
-                                    description: desc,
-                                    category: selectedCategory,
-                                    price: price,
-                                    prepMinutes: prepMinutes,
-                                    isAvailable: isAvailable,
-                                    isPopular: isPopular,
-                                  ),
-                                );
+                            validator: (val) {
+                              final parsed = double.tryParse(val ?? '');
+                              if (parsed == null || parsed <= 0) {
+                                return 'Enter valid price';
                               }
-                            });
-
-                            _persistMenu();
-                            Navigator.pop(context);
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  isEditing
-                                      ? 'Updated "$name" successfully!'
-                                      : 'Added "$name" to stall menu!',
-                                ),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
-                          },
-                          icon: Icon(
-                            isEditing ? Icons.check_rounded : Icons.add_rounded,
-                          ),
-                          label: Text(
-                            isEditing ? 'Save Changes' : 'Add Dish to Menu',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
+                              return null;
+                            },
                           ),
                         ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: prepController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Prep Time (mins)',
+                              hintText: '10',
+                            ),
+                            validator: (val) {
+                              final parsed = int.tryParse(val ?? '');
+                              if (parsed == null || parsed <= 0) {
+                                return 'Enter valid mins';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: descController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Description / Ingredients',
+                        hintText: 'Short summary for students',
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Save Dish to Menu'),
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+
+                        await context.read<CafeteriaDataProvider>().addMenuItem(
+                              stallId: stall.id,
+                              stallName: stall.name,
+                              name: nameController.text,
+                              description: descController.text,
+                              category: selectedCategory,
+                              price: double.parse(priceController.text.trim()),
+                              prepMinutes: int.parse(prepController.text.trim()),
+                            );
+
+                        if (!sheetContext.mounted) return;
+                        Navigator.pop(sheetContext);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Added "${nameController.text.trim()}" to ${stall.name}.',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
             );
@@ -492,286 +190,211 @@ class _VendorMenuManagementScreenState
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
-    final filtered = _filteredItems;
-    final inStockCount = _menuItems.where((i) => i.isAvailable).length;
+    final dataProvider = context.watch<CafeteriaDataProvider>();
+    final currentUser = dataProvider.currentUser;
+    final stall = currentUser != null
+        ? dataProvider.getStallForOwner(currentUser.id)
+        : null;
+
+    if (stall == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Menu Management')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'No cafeteria stall is linked to this account. Register as a Vendor with your stall details to manage a menu.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final stallItems = dataProvider.getMenuForStall(stall.id);
+    final isApproved = stall.status == 'approved';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Stall Menu & Stock')),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${stall.name} Menu'),
+            Text(
+              '${stallItems.length} ${stallItems.length == 1 ? 'dish' : 'dishes'} • Status: ${stall.status.toUpperCase()}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openDishEditorSheet(),
+        onPressed: () => _showAddDishSheet(context, stall),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add Dish'),
       ),
       body: Column(
         children: [
-          // Top Stock Summary Strip
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Row(
-              children: [
-                _buildStatBadge(
-                  'Total Dishes',
-                  '${_menuItems.length}',
-                  Colors.blue,
-                ),
-                const SizedBox(width: 10),
-                _buildStatBadge('In Stock', '$inStockCount', Colors.green),
-                const SizedBox(width: 10),
-                _buildStatBadge(
-                  'Sold Out',
-                  '${_menuItems.length - inStockCount}',
-                  Colors.red,
-                ),
-              ],
-            ),
-          ),
-
-          // Search Input
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (val) => setState(() => _searchQuery = val),
-              decoration: InputDecoration(
-                hintText: 'Filter your menu items...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          if (!isApproved)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.amber.shade700),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.hourglass_top_rounded, color: Colors.amber.shade800),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      stall.status == 'pending'
+                          ? 'Your stall is awaiting Super Admin approval. You can build your menu now—it will go live to students once approved.'
+                          : 'Your stall is currently suspended by Super Admin.',
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-
-          // Category Chips
-          SizedBox(
-            height: 44,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _categories.length,
-              itemBuilder: (context, index) {
-                final cat = _categories[index];
-                final isSelected = _selectedCategory == cat;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(cat),
-                    selected: isSelected,
-                    selectedColor: primaryColor,
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: isSelected
-                          ? Colors.white
-                          : Theme.of(context).textTheme.bodyMedium?.color,
-                    ),
-                    onSelected: (selected) {
-                      if (selected) {
-                        setState(() => _selectedCategory = cat);
-                      }
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 6),
-
-          // Menu Items List
           Expanded(
-            child: filtered.isEmpty
+            child: stallItems.isEmpty
                 ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.restaurant_menu_rounded,
-                          size: 64,
-                          color: Colors.grey.shade400,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'No menu items match your filter',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.restaurant_menu_outlined,
+                            size: 56,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 12),
+                          Text(
+                            'Your Menu is Empty',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Tap "Add Dish" below to publish your first real item for campus students.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
-                    itemCount: filtered.length,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+                    itemCount: stallItems.length,
                     itemBuilder: (context, index) {
-                      final item = filtered[index];
-
+                      final item = stallItems[index];
                       return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
+                        margin: const EdgeInsets.only(bottom: 10),
                         child: Padding(
                           padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
                             children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
                                       children: [
-                                        Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                item.name,
-                                                style: TextStyle(
-                                                  fontSize: 16,
+                                        Flexible(
+                                          child: Text(
+                                            item.name,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium
+                                                ?.copyWith(
                                                   fontWeight: FontWeight.bold,
-                                                  color: item.isAvailable
-                                                      ? null
-                                                      : Colors.grey,
                                                 ),
-                                              ),
-                                            ),
-                                            if (item.isPopular) ...[
-                                              const SizedBox(width: 6),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.amber.shade50,
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                ),
-                                                child: const Text(
-                                                  'BESTSELLER',
-                                                  style: TextStyle(
-                                                    fontSize: 9,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.amber,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          '${item.category} â€¢ Prep: ${item.prepMinutes} mins',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey.shade600,
                                           ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Chip(
+                                          label: Text(
+                                            item.category,
+                                            style:
+                                                const TextStyle(fontSize: 11),
+                                          ),
+                                          visualDensity: VisualDensity.compact,
                                         ),
                                       ],
                                     ),
-                                  ),
-                                  Switch(
-                                    value: item.isAvailable,
-                                    activeThumbColor: Colors.green,
-                                    onChanged: (val) =>
-                                        _toggleAvailability(item, val),
-                                  ),
-                                ],
-                              ),
-                              if (item.description.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.description,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade600,
-                                  ),
+                                    if (item.description.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        item.description,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'PKR ${item.price.toStringAsFixed(0)} • ~${item.prepMinutes} mins prep',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                              const Divider(height: 18),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        'PKR ${item.price.toStringAsFixed(0)}',
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
+                                        item.inStock ? 'In Stock' : 'Sold Out',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: item.inStock
+                                              ? Colors.green.shade700
+                                              : Colors.red.shade700,
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: item.isAvailable
-                                              ? Colors.green.shade50
-                                              : Colors.red.shade50,
-                                          borderRadius: BorderRadius.circular(
-                                            6,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          item.isAvailable
-                                              ? 'IN STOCK'
-                                              : 'SOLD OUT',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: item.isAvailable
-                                                ? Colors.green
-                                                : Colors.red,
-                                          ),
-                                        ),
+                                      Switch(
+                                        value: item.inStock,
+                                        onChanged: (val) => context
+                                            .read<CafeteriaDataProvider>()
+                                            .toggleMenuItemStock(item.id, val),
                                       ),
                                     ],
                                   ),
-                                  Row(
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.edit_outlined,
-                                          size: 20,
-                                        ),
-                                        tooltip: 'Edit Dish',
-                                        onPressed: () => _openDishEditorSheet(
-                                          existingItem: item,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          size: 20,
-                                          color: Colors.red,
-                                        ),
-                                        tooltip: 'Delete Dish',
-                                        onPressed: () => _deleteItem(item),
-                                      ),
-                                    ],
+                                  IconButton(
+                                    tooltip: 'Delete Dish',
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Colors.red,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => context
+                                        .read<CafeteriaDataProvider>()
+                                        .deleteMenuItem(item.id),
                                   ),
                                 ],
                               ),
@@ -783,39 +406,6 @@ class _VendorMenuManagementScreenState
                   ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildStatBadge(String label, String value, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
