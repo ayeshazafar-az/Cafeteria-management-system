@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/cafeteria_data_provider.dart';
-import '../../../core/providers/cart_provider.dart';
 import '../../../core/providers/favorites_provider.dart';
 import '../widgets/dish_customization_sheet.dart';
 import '../widgets/floating_cart_bar.dart';
@@ -37,67 +36,18 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
     super.dispose();
   }
 
-  void _openCustomizationOrAdd(
+  void _openCustomization(
     BuildContext context,
     CafeteriaMenuItem item,
   ) {
-    final cartProvider = context.read<CartProvider>();
-    final dishMap = {
-      'id': item.id,
-      'name': item.name,
-      'description': item.description,
-      'shopId': item.stallId,
-      'shopName': item.stallName,
-      'category': item.category,
-      'price': item.price,
-      'prepMinutes': item.prepMinutes,
-      'inStock': item.inStock,
-    };
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => DishCustomizationSheet(
-        dish: dishMap,
-        onAddToCart: ({
-          required String customizedName,
-          required double finalUnitPrice,
-          required int quantity,
-        }) {
-          final currentShopId = cartProvider.currentShopId;
-          if (currentShopId != null &&
-              currentShopId != item.stallId &&
-              cartProvider.items.isNotEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Cart switched to ${item.stallName} (single-stall order rule).',
-                ),
-              ),
-            );
-          }
-
-          for (int i = 0; i < quantity; i++) {
-            cartProvider.addItem(
-              shopId: item.stallId,
-              shopName: item.stallName,
-              itemId: '${item.id}_${customizedName.hashCode}',
-              name: customizedName,
-              price: finalUnitPrice,
-            );
-          }
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Added $quantity x $customizedName to cart'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        },
-      ),
+    DishCustomizationSheet.show(
+      context,
+      itemId: item.id,
+      itemName: item.name,
+      description: item.description,
+      basePrice: item.price,
+      shopId: item.stallId,
+      shopName: item.stallName,
     );
   }
 
@@ -420,8 +370,7 @@ class _StudentGlobalSearchScreenState extends State<StudentGlobalSearchScreen> {
                                             const SizedBox(height: 6),
                                             ElevatedButton(
                                               onPressed: item.inStock
-                                                  ? () =>
-                                                      _openCustomizationOrAdd(
+                                                  ? () => _openCustomization(
                                                         context,
                                                         item,
                                                       )
