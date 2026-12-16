@@ -1,259 +1,211 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/providers/cafeteria_data_provider.dart';
+import '../../../core/providers/favorites_provider.dart';
+import '../../../core/providers/order_provider.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../auth/screens/auth_screen.dart';
-import 'cafeteria_support_screen.dart';
-import 'favorite_dishes_screen.dart';
-import 'notification_center_screen.dart';
-import 'student_order_history_screen.dart';
 
 class StudentProfileScreen extends StatelessWidget {
   const StudentProfileScreen({super.key});
 
-  void _signOut(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign Out'),
-        content: const Text(
-          'Are you sure you want to sign out of your account?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const AuthScreen()),
-                (route) => false,
-              );
-            },
-            child: const Text('Sign Out'),
-          ),
-        ],
-      ),
+  Future<void> _signOut(BuildContext context) async {
+    await context.read<CafeteriaDataProvider>().logout();
+    if (!context.mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const AuthScreen()),
+      (route) => false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primaryColor = theme.colorScheme.primary;
+    final dataProvider = context.watch<CafeteriaDataProvider>();
+    final orderProvider = context.watch<OrderProvider>();
+    final favoritesProvider = context.watch<FavoritesProvider>();
+
+    final user = dataProvider.currentUser;
+    final totalOrders = orderProvider.allOrders.length;
+    final totalFavorites = favoritesProvider.favoriteIds.length;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('My Profile'), elevation: 0),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 32,
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer,
-                      child: Text(
-                        'AZ',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary,
+      appBar: AppBar(
+        title: const Text('Student Profile'),
+        actions: [
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, _) {
+              final isDark = themeProvider.themeMode == ThemeMode.dark;
+              return IconButton(
+                tooltip:
+                    isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                icon: Icon(
+                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                ),
+                onPressed: () => themeProvider.toggleTheme(!isDark),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundColor: primaryColor.withValues(alpha: 0.14),
+                        child: Text(
+                          (user?.fullName.isNotEmpty ?? false)
+                              ? user!.fullName[0].toUpperCase()
+                              : 'S',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: primaryColor,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Ayesha Zafar',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'ayesha@student.edu.pk',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.shade50,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Text(
-                              'Student Account',
-                              style: TextStyle(
-                                fontSize: 11,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user?.fullName ?? 'Campus Student',
+                              style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.blue,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              user?.email ?? 'Not signed in',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            Card(
-              elevation: 1.5,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(
-                      Icons.receipt_long_outlined,
-                      color: Colors.orange,
-                    ),
-                    title: const Text('Order History'),
-                    subtitle: const Text('View past cafeteria receipts'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              const StudentOrderHistoryScreen(),
-                        ),
-                      );
-                    },
+                      Chip(
+                        label: Text((user?.role ?? 'student').toUpperCase()),
+                      ),
+                    ],
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.favorite_border,
-                      color: Colors.red,
-                    ),
-                    title: const Text('Favorite Dishes'),
-                    subtitle: const Text('Quick order saved meals'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const FavoriteDishesScreen(),
+                  const Divider(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatTile(
+                          icon: Icons.receipt_long_rounded,
+                          label: 'Orders Placed',
+                          value: '$totalOrders',
+                          accentColor: primaryColor,
                         ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-
-                  Consumer<ThemeProvider>(
-                    builder: (context, themeProvider, child) {
-                      return SwitchListTile(
-                        secondary: Icon(
-                          themeProvider.isDarkMode
-                              ? Icons.dark_mode_outlined
-                              : Icons.light_mode_outlined,
-                          color: Colors.purple,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatTile(
+                          icon: Icons.favorite_rounded,
+                          label: 'Saved Dishes',
+                          value: '$totalFavorites',
+                          accentColor: Colors.red.shade600,
                         ),
-                        title: const Text('Dark Mode'),
-                        subtitle: const Text(
-                          'Switch between light and dark themes',
-                        ),
-                        value: themeProvider.isDarkMode,
-                        onChanged: (val) {
-                          themeProvider.toggleTheme(val);
-                        },
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-
-                  ListTile(
-                    leading: const Icon(
-                      Icons.notifications_none,
-                      color: Colors.blue,
-                    ),
-                    title: const Text('Notification Center'),
-                    subtitle: const Text('Pickup alerts & promo updates'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              const NotificationCenterScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.help_outline, color: Colors.teal),
-                    title: const Text('Help & Cafeteria Support'),
-                    subtitle: const Text('FAQs & ticket issue reporting'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const CafeteriaSupportScreen(),
-                        ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 32),
-
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red,
-                  side: const BorderSide(color: Colors.red, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Consumer<ThemeProvider>(
+              builder: (context, themeProvider, _) {
+                final isDark = themeProvider.themeMode == ThemeMode.dark;
+                return SwitchListTile(
+                  secondary: Icon(
+                    isDark
+                        ? Icons.dark_mode_rounded
+                        : Icons.light_mode_outlined,
                   ),
-                ),
-                onPressed: () => _signOut(context),
-                icon: const Icon(Icons.logout, size: 20),
-                label: const Text(
-                  'Sign Out',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
+                  title: const Text('Dark Theme'),
+                  subtitle: Text(
+                    isDark ? 'Deep Navy mode active' : 'Soft Frost mode active',
+                  ),
+                  value: isDark,
+                  onChanged: (val) => themeProvider.toggleTheme(val),
+                );
+              },
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Campus Cafeteria v1.0.0',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+          ),
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.red,
+              side: const BorderSide(color: Colors.red),
+              padding: const EdgeInsets.symmetric(vertical: 14),
             ),
-          ],
-        ),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('Sign Out of Student Portal'),
+            onPressed: () => _signOut(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color accentColor;
+
+  const _StatTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: accentColor, size: 22),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ],
       ),
     );
   }
