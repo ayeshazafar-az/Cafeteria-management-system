@@ -1,183 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/providers/cafeteria_data_provider.dart';
 import '../../../core/providers/order_provider.dart';
-import '../widgets/animated_order_timeline.dart';
-import '../widgets/prep_countdown_timer.dart';
+import 'student_live_tracking_screen.dart';
 
 class StudentOrdersScreen extends StatelessWidget {
   const StudentOrdersScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Active Orders')),
-      body: Consumer<OrderProvider>(
-        builder: (context, orderProvider, child) {
-          final activeOrders = orderProvider.activeOrders;
-
-          if (activeOrders.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.receipt_long_outlined,
-                    size: 64,
-                    color: Colors.grey.shade400,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'No active orders',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Place an order at any stall to track it here.',
-                    style: TextStyle(color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: activeOrders.length,
-            itemBuilder: (context, index) {
-              final order = activeOrders[index];
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                elevation: 3,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'TOKEN ${order.tokenNumber}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _getStatusBgColor(order.status),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              order.status.toUpperCase(),
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: _getStatusTextColor(order.status),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        order.shopName,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        order.items
-                            .map((i) => '${i.quantity}x ${i.name}')
-                            .join(', '),
-                        style: TextStyle(
-                          color: Colors.grey.shade700,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Live Preparation Countdown Banner
-                      PrepCountdownTimer(
-                        createdAt: order.createdAt,
-                        estimatedPrepMinutes: order.estimatedPrepMinutes,
-                        status: order.status,
-                      ),
-                      const SizedBox(height: 18),
-
-                      // Custom Animated Status Timeline
-                      AnimatedOrderTimeline(status: order.status),
-
-                      const SizedBox(height: 20),
-                      const Divider(height: 1),
-                      const SizedBox(height: 12),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Payment: ${order.paymentMethod}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          Text(
-                            'PKR ${order.totalAmount.toStringAsFixed(0)}',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Color _getStatusBgColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'placed':
-        return Colors.blue.shade50;
-      case 'preparing':
-        return Colors.orange.shade50;
-      case 'ready':
-        return Colors.green.shade50;
-      default:
-        return Colors.grey.shade100;
-    }
-  }
-
-  Color _getStatusTextColor(String status) {
+  Color _statusColor(String status) {
     switch (status.toLowerCase()) {
       case 'placed':
         return Colors.blue;
@@ -185,8 +16,245 @@ class StudentOrdersScreen extends StatelessWidget {
         return Colors.orange;
       case 'ready':
         return Colors.green;
+      case 'cancelled':
+        return Colors.red;
       default:
         return Colors.grey;
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dataProvider = context.watch<CafeteriaDataProvider>();
+    final orderProvider = context.watch<OrderProvider>();
+    final studentUser = dataProvider.currentUser;
+
+    final allOrders = orderProvider.allOrders;
+    final activeOrders = allOrders
+        .where(
+          (o) =>
+              o.status.toLowerCase() != 'completed' &&
+              o.status.toLowerCase() != 'cancelled',
+        )
+        .toList();
+    final pastOrders = allOrders
+        .where(
+          (o) =>
+              o.status.toLowerCase() == 'completed' ||
+              o.status.toLowerCase() == 'cancelled',
+        )
+        .toList();
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('My Orders'),
+              Text(
+                studentUser != null
+                    ? '${studentUser.fullName} • ${allOrders.length} total ${allOrders.length == 1 ? 'order' : 'orders'}'
+                    : '${allOrders.length} total orders',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
+          ),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: 'Active (${activeOrders.length})'),
+              Tab(text: 'History (${pastOrders.length})'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _StudentOrdersList(
+              orders: activeOrders,
+              isActiveTab: true,
+              emptyTitle: 'No Active Orders',
+              emptySubtitle:
+                  'Orders you place from approved cafeteria stalls will appear here with live kitchen tracking.',
+              statusColorResolver: _statusColor,
+            ),
+            _StudentOrdersList(
+              orders: pastOrders,
+              isActiveTab: false,
+              emptyTitle: 'No Past Orders Yet',
+              emptySubtitle:
+                  'Completed and cancelled orders will be logged here for quick reference.',
+              statusColorResolver: _statusColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StudentOrdersList extends StatelessWidget {
+  final List<dynamic> orders;
+  final bool isActiveTab;
+  final String emptyTitle;
+  final String emptySubtitle;
+  final Color Function(String) statusColorResolver;
+
+  const _StudentOrdersList({
+    required this.orders,
+    required this.isActiveTab,
+    required this.emptyTitle,
+    required this.emptySubtitle,
+    required this.statusColorResolver,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primaryColor = theme.colorScheme.primary;
+
+    if (orders.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.receipt_long_outlined,
+                size: 56,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                emptyTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                emptySubtitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: orders.length,
+      itemBuilder: (context, index) {
+        final order = orders[index];
+        final statusColor = statusColorResolver(order.status);
+
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Token #${order.tokenNumber}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        order.status.toUpperCase(),
+                        style: TextStyle(
+                          color: statusColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  order.shopName,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: primaryColor,
+                  ),
+                ),
+                Text(
+                  'Payment: ${order.paymentMethod}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const Divider(height: 18),
+                ...order.items.map<Widget>(
+                  (item) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Text(
+                          '${item.quantity}x ',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Expanded(child: Text(item.name)),
+                        Text(
+                          'PKR ${(item.price * item.quantity).toStringAsFixed(0)}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(height: 18),
+                Row(
+                  children: [
+                    Text(
+                      'Total: PKR ${order.totalAmount.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (isActiveTab)
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.timer_outlined, size: 18),
+                        label: const Text('Track Live'),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StudentLiveTrackingScreen(
+                                orderId: order.id,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
