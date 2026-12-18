@@ -1,213 +1,210 @@
-import 'package:flutter/material.dart';
-import '../services/local_storage_service.dart';
-import '../utils/feedback_helper.dart';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class LocalOrderItem {
+class OrderLineItem {
+  final String id;
   final String name;
-  final int quantity;
   final double price;
+  final int quantity;
 
-  const LocalOrderItem({
+  const OrderLineItem({
+    required this.id,
     required this.name,
-    required this.quantity,
     required this.price,
+    required this.quantity,
   });
 
   Map<String, dynamic> toJson() => {
-    'name': name,
-    'quantity': quantity,
-    'price': price,
-  };
+        'id': id,
+        'name': name,
+        'price': price,
+        'quantity': quantity,
+      };
 
-  factory LocalOrderItem.fromJson(Map<String, dynamic> json) {
-    return LocalOrderItem(
-      name: json['name'] as String,
-      quantity: json['quantity'] as int,
-      price: (json['price'] as num).toDouble(),
-    );
-  }
+  factory OrderLineItem.fromJson(Map<String, dynamic> json) => OrderLineItem(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        price: (json['price'] as num?)?.toDouble() ?? 0.0,
+        quantity: json['quantity'] as int? ?? 1,
+      );
 }
 
-class LocalOrder {
+class CafeteriaOrder {
   final String id;
   final String tokenNumber;
   final String shopName;
-  final String studentName;
-  final List<LocalOrderItem> items;
+  final List<OrderLineItem> items;
   final double totalAmount;
   final String paymentMethod;
-  final String specialInstructions;
-  String status; // 'placed', 'preparing', 'ready', 'completed'
+  final String status; // 'Placed', 'Preparing', 'Ready', 'Completed', 'Cancelled'
   final DateTime createdAt;
   final int estimatedPrepMinutes;
+  final int? rating;
+  final String? reviewComment;
 
-  LocalOrder({
+  const CafeteriaOrder({
     required this.id,
     required this.tokenNumber,
     required this.shopName,
-    required this.studentName,
     required this.items,
     required this.totalAmount,
     required this.paymentMethod,
-    required this.specialInstructions,
-    required this.status,
+    this.status = 'Placed',
     required this.createdAt,
-    this.estimatedPrepMinutes = 15,
+    this.estimatedPrepMinutes = 10,
+    this.rating,
+    this.reviewComment,
   });
 
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'tokenNumber': tokenNumber,
-    'shopName': shopName,
-    'studentName': studentName,
-    'items': items.map((e) => e.toJson()).toList(),
-    'totalAmount': totalAmount,
-    'paymentMethod': paymentMethod,
-    'specialInstructions': specialInstructions,
-    'status': status,
-    'createdAt': createdAt.toIso8601String(),
-    'estimatedPrepMinutes': estimatedPrepMinutes,
-  };
-
-  factory LocalOrder.fromJson(Map<String, dynamic> json) {
-    return LocalOrder(
-      id: json['id'] as String,
-      tokenNumber: json['tokenNumber'] as String,
-      shopName: json['shopName'] as String,
-      studentName: json['studentName'] as String,
-      items: (json['items'] as List<dynamic>)
-          .map(
-            (e) => LocalOrderItem.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      totalAmount: (json['totalAmount'] as num).toDouble(),
-      paymentMethod: json['paymentMethod'] as String,
-      specialInstructions: json['specialInstructions'] as String? ?? '',
-      status: json['status'] as String,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      estimatedPrepMinutes: json['estimatedPrepMinutes'] as int? ?? 15,
+  CafeteriaOrder copyWith({
+    String? status,
+    int? rating,
+    String? reviewComment,
+  }) {
+    return CafeteriaOrder(
+      id: id,
+      tokenNumber: tokenNumber,
+      shopName: shopName,
+      items: items,
+      totalAmount: totalAmount,
+      paymentMethod: paymentMethod,
+      status: status ?? this.status,
+      createdAt: createdAt,
+      estimatedPrepMinutes: estimatedPrepMinutes,
+      rating: rating ?? this.rating,
+      reviewComment: reviewComment ?? this.reviewComment,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'tokenNumber': tokenNumber,
+        'shopName': shopName,
+        'items': items.map((e) => e.toJson()).toList(),
+        'totalAmount': totalAmount,
+        'paymentMethod': paymentMethod,
+        'status': status,
+        'createdAt': createdAt.toIso8601String(),
+        'estimatedPrepMinutes': estimatedPrepMinutes,
+        'rating': rating,
+        'reviewComment': reviewComment,
+      };
+
+  factory CafeteriaOrder.fromJson(Map<String, dynamic> json) => CafeteriaOrder(
+        id: json['id'] as String,
+        tokenNumber: json['tokenNumber'] as String? ?? 'A-01',
+        shopName: json['shopName'] as String? ?? 'Campus Cafeteria',
+        items: (json['items'] as List<dynamic>? ?? [])
+            .map((e) => OrderLineItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        totalAmount: (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
+        paymentMethod: json['paymentMethod'] as String? ?? 'Cash on Pickup',
+        status: json['status'] as String? ?? 'Placed',
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.now(),
+        estimatedPrepMinutes: json['estimatedPrepMinutes'] as int? ?? 10,
+        rating: json['rating'] as int?,
+        reviewComment: json['reviewComment'] as String?,
+      );
 }
 
 class OrderProvider extends ChangeNotifier {
-  int _lastTokenNumber = 104;
+  static const _ordersKey = 'real_cafeteria_orders_v1';
 
-  final List<LocalOrder> _orders = [
-    LocalOrder(
-      id: 'ord_104',
-      tokenNumber: '#104',
-      shopName: 'Central Fast Food',
-      studentName: 'Ayesha Zafar',
-      items: const [
-        LocalOrderItem(name: 'Zinger Burger', quantity: 2, price: 350.0),
-        LocalOrderItem(name: 'Masala Fries', quantity: 1, price: 150.0),
-      ],
-      totalAmount: 850.0,
-      paymentMethod: 'Cash on Pickup',
-      specialInstructions: 'Extra spicy fries',
-      status: 'preparing',
-      createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
-      estimatedPrepMinutes: 12,
-    ),
-    LocalOrder(
-      id: 'ord_103',
-      tokenNumber: '#103',
-      shopName: 'Central Fast Food',
-      studentName: 'Ali Khan',
-      items: const [
-        LocalOrderItem(name: 'Club Sandwich', quantity: 1, price: 280.0),
-      ],
-      totalAmount: 280.0,
-      paymentMethod: 'Online Payment',
-      specialInstructions: '',
-      status: 'placed',
-      createdAt: DateTime.now().subtract(const Duration(minutes: 2)),
-      estimatedPrepMinutes: 10,
-    ),
-  ];
+  final List<CafeteriaOrder> _orders = [];
 
   OrderProvider() {
-    loadPersistedOrders();
+    loadOrders();
   }
 
-  List<LocalOrder> get activeOrders =>
-      _orders.where((order) => order.status != 'completed').toList();
+  List<CafeteriaOrder> get allOrders => List.unmodifiable(_orders);
 
-  List<LocalOrder> get allOrders => List.unmodifiable(_orders);
-
-  Future<void> loadPersistedOrders() async {
-    final savedToken = await LocalStorageService.loadInt(
-      LocalStorageService.lastTokenKey,
-    );
-    if (savedToken != null) {
-      _lastTokenNumber = savedToken;
+  CafeteriaOrder? getOrderById(String orderId) {
+    try {
+      return _orders.firstWhere((o) => o.id == orderId);
+    } catch (_) {
+      return null;
     }
+  }
 
-    final savedList = await LocalStorageService.loadJsonList(
-      LocalStorageService.ordersKey,
-    );
-    if (savedList != null) {
+  Future<void> loadOrders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_ordersKey);
+    if (raw != null) {
+      final decoded = jsonDecode(raw) as List<dynamic>;
       _orders
         ..clear()
-        ..addAll(savedList.map(LocalOrder.fromJson));
+        ..addAll(
+          decoded.map(
+            (e) => CafeteriaOrder.fromJson(e as Map<String, dynamic>),
+          ),
+        );
       notifyListeners();
     }
   }
 
-  Future<void> _persistOrders() async {
-    await LocalStorageService.saveInt(
-      LocalStorageService.lastTokenKey,
-      _lastTokenNumber,
-    );
-    await LocalStorageService.saveJsonList(
-      LocalStorageService.ordersKey,
-      _orders.map((o) => o.toJson()).toList(),
+  Future<void> _saveOrders() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _ordersKey,
+      jsonEncode(_orders.map((o) => o.toJson()).toList()),
     );
   }
 
-  String placeOrder({
+  Future<CafeteriaOrder> placeOrder({
     required String shopName,
-    required String studentName,
-    required List<LocalOrderItem> items,
+    required List<OrderLineItem> items,
     required double totalAmount,
     required String paymentMethod,
-    required String specialInstructions,
-    int estimatedPrepMinutes = 15,
-  }) {
-    _lastTokenNumber++;
-    final tokenStr = '#$_lastTokenNumber';
-    final newOrder = LocalOrder(
-      id: 'ord_$_lastTokenNumber',
-      tokenNumber: tokenStr,
+    int estimatedPrepMinutes = 10,
+  }) async {
+    final now = DateTime.now();
+    final tokenNum = 'T-${(100 + _orders.length + 1)}';
+    final newOrder = CafeteriaOrder(
+      id: 'ord_${now.millisecondsSinceEpoch}',
+      tokenNumber: tokenNum,
       shopName: shopName,
-      studentName: studentName,
       items: items,
       totalAmount: totalAmount,
       paymentMethod: paymentMethod,
-      specialInstructions: specialInstructions,
-      status: 'placed',
-      createdAt: DateTime.now(),
+      status: 'Placed',
+      createdAt: now,
       estimatedPrepMinutes: estimatedPrepMinutes,
     );
 
     _orders.insert(0, newOrder);
-    _persistOrders();
+    await _saveOrders();
     notifyListeners();
-    return tokenStr;
+    return newOrder;
   }
 
-  void updateOrderStatus(String orderId, String newStatus) {
-    final index = _orders.indexWhere((order) => order.id == orderId);
-    if (index != -1) {
-      _orders[index].status = newStatus;
+  Future<void> updateOrderStatus(String orderId, String newStatus) async {
+    final index = _orders.indexWhere((o) => o.id == orderId);
+    if (index == -1) return;
+    _orders[index] = _orders[index].copyWith(status: newStatus);
+    await _saveOrders();
+    notifyListeners();
+  }
 
-      if (newStatus == 'ready') {
-        FeedbackHelper.triggerOrderReadyFeedback();
-      }
+  Future<void> addOrderReview({
+    required String orderId,
+    required int rating,
+    String? reviewComment,
+  }) async {
+    final index = _orders.indexWhere((o) => o.id == orderId);
+    if (index == -1) return;
+    _orders[index] = _orders[index].copyWith(
+      rating: rating,
+      reviewComment: reviewComment?.trim(),
+    );
+    await _saveOrders();
+    notifyListeners();
+  }
 
-      _persistOrders();
-      notifyListeners();
-    }
+  Future<void> clearAllOrders() async {
+    _orders.clear();
+    await _saveOrders();
+    notifyListeners();
   }
 }
