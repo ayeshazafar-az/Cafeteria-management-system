@@ -6,16 +6,23 @@ import '../../../core/providers/cafeteria_data_provider.dart';
 class VendorMenuManagementScreen extends StatelessWidget {
   const VendorMenuManagementScreen({super.key});
 
-  void _showAddDishSheet(
+  void _showDishSheet(
     BuildContext context,
-    CafeteriaStall stall,
-  ) {
+    CafeteriaStall stall, {
+    CafeteriaMenuItem? existingItem,
+  }) {
+    final isEditing = existingItem != null;
     final formKey = GlobalKey<FormState>();
-    final nameController = TextEditingController();
-    final descController = TextEditingController();
-    final priceController = TextEditingController();
-    final prepController = TextEditingController(text: '10');
-    String selectedCategory = 'Burgers';
+    final nameController =
+        TextEditingController(text: existingItem?.name ?? '');
+    final descController =
+        TextEditingController(text: existingItem?.description ?? '');
+    final priceController = TextEditingController(
+      text: existingItem != null ? existingItem.price.toStringAsFixed(0) : '',
+    );
+    final prepController = TextEditingController(
+      text: (existingItem?.prepMinutes ?? 10).toString(),
+    );
 
     const categories = [
       'Burgers',
@@ -24,6 +31,11 @@ class VendorMenuManagementScreen extends StatelessWidget {
       'Tea & Coffee',
       'Drinks',
     ];
+
+    String selectedCategory =
+        existingItem != null && categories.contains(existingItem.category)
+            ? existingItem.category
+            : 'Burgers';
 
     showModalBottomSheet(
       context: context,
@@ -49,11 +61,17 @@ class VendorMenuManagementScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.restaurant_menu_rounded),
+                        Icon(
+                          isEditing
+                              ? Icons.edit_rounded
+                              : Icons.restaurant_menu_rounded,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Add Dish to ${stall.name}',
+                            isEditing
+                                ? 'Edit Dish Details'
+                                : 'Add Dish to ${stall.name}',
                             style: Theme.of(context)
                                 .textTheme
                                 .titleLarge
@@ -152,27 +170,47 @@ class VendorMenuManagementScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     ElevatedButton.icon(
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Save Dish to Menu'),
+                      icon: Icon(
+                        isEditing ? Icons.save_rounded : Icons.add_rounded,
+                      ),
+                      label: Text(
+                        isEditing ? 'Save Changes' : 'Save Dish to Menu',
+                      ),
                       onPressed: () async {
                         if (!formKey.currentState!.validate()) return;
 
-                        await context.read<CafeteriaDataProvider>().addMenuItem(
-                              stallId: stall.id,
-                              stallName: stall.name,
-                              name: nameController.text,
-                              description: descController.text,
-                              category: selectedCategory,
-                              price: double.parse(priceController.text.trim()),
-                              prepMinutes: int.parse(prepController.text.trim()),
-                            );
+                        final dataProvider =
+                            context.read<CafeteriaDataProvider>();
+
+                        if (isEditing) {
+                          await dataProvider.updateMenuItem(
+                            itemId: existingItem.id,
+                            name: nameController.text,
+                            description: descController.text,
+                            category: selectedCategory,
+                            price: double.parse(priceController.text.trim()),
+                            prepMinutes: int.parse(prepController.text.trim()),
+                          );
+                        } else {
+                          await dataProvider.addMenuItem(
+                            stallId: stall.id,
+                            stallName: stall.name,
+                            name: nameController.text,
+                            description: descController.text,
+                            category: selectedCategory,
+                            price: double.parse(priceController.text.trim()),
+                            prepMinutes: int.parse(prepController.text.trim()),
+                          );
+                        }
 
                         if (!sheetContext.mounted) return;
                         Navigator.pop(sheetContext);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Added "${nameController.text.trim()}" to ${stall.name}.',
+                              isEditing
+                                  ? 'Updated "${nameController.text.trim()}".'
+                                  : 'Added "${nameController.text.trim()}" to ${stall.name}.',
                             ),
                           ),
                         );
@@ -230,7 +268,7 @@ class VendorMenuManagementScreen extends StatelessWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddDishSheet(context, stall),
+        onPressed: () => _showDishSheet(context, stall),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add Dish'),
       ),
@@ -385,16 +423,36 @@ class VendorMenuManagementScreen extends StatelessWidget {
                                       ),
                                     ],
                                   ),
-                                  IconButton(
-                                    tooltip: 'Delete Dish',
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      color: Colors.red,
-                                      size: 20,
-                                    ),
-                                    onPressed: () => context
-                                        .read<CafeteriaDataProvider>()
-                                        .deleteMenuItem(item.id),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Edit Dish',
+                                        icon: Icon(
+                                          Icons.edit_outlined,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          size: 20,
+                                        ),
+                                        onPressed: () => _showDishSheet(
+                                          context,
+                                          stall,
+                                          existingItem: item,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Delete Dish',
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: Colors.red,
+                                          size: 20,
+                                        ),
+                                        onPressed: () => context
+                                            .read<CafeteriaDataProvider>()
+                                            .deleteMenuItem(item.id),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),

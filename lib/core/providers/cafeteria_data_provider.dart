@@ -387,6 +387,28 @@ class CafeteriaDataProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Vendor updates an existing dish's details and price
+  Future<void> updateMenuItem({
+    required String itemId,
+    required String name,
+    required String description,
+    required String category,
+    required double price,
+    required int prepMinutes,
+  }) async {
+    final index = _menuItems.indexWhere((m) => m.id == itemId);
+    if (index == -1) return;
+    _menuItems[index] = _menuItems[index].copyWith(
+      name: name.trim(),
+      description: description.trim(),
+      category: category,
+      price: price,
+      prepMinutes: prepMinutes,
+    );
+    await _saveAll();
+    notifyListeners();
+  }
+
   /// Vendor toggles live stock status for a dish
   Future<void> toggleMenuItemStock(String itemId, bool inStock) async {
     final index = _menuItems.indexWhere((m) => m.id == itemId);
