@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/providers/cafeteria_data_provider.dart';
 import '../../../core/providers/order_provider.dart';
+import '../widgets/order_review_dialog.dart';
 import 'student_live_tracking_screen.dart';
 
 class StudentOrdersScreen extends StatelessWidget {
@@ -96,7 +97,7 @@ class StudentOrdersScreen extends StatelessWidget {
 }
 
 class _StudentOrdersList extends StatelessWidget {
-  final List<dynamic> orders;
+  final List<CafeteriaOrder> orders;
   final bool isActiveTab;
   final String emptyTitle;
   final String emptySubtitle;
@@ -154,6 +155,7 @@ class _StudentOrdersList extends StatelessWidget {
       itemBuilder: (context, index) {
         final order = orders[index];
         final statusColor = statusColorResolver(order.status);
+        final isCompleted = order.status.toLowerCase() == 'completed';
 
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
@@ -204,7 +206,7 @@ class _StudentOrdersList extends StatelessWidget {
                   style: theme.textTheme.bodySmall,
                 ),
                 const Divider(height: 18),
-                ...order.items.map<Widget>(
+                ...order.items.map(
                   (item) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(
@@ -247,9 +249,58 @@ class _StudentOrdersList extends StatelessWidget {
                             ),
                           );
                         },
+                      )
+                    else if (isCompleted && order.rating == null)
+                      OutlinedButton.icon(
+                        icon: Icon(
+                          Icons.star_outline_rounded,
+                          size: 18,
+                          color: Colors.amber.shade700,
+                        ),
+                        label: const Text('Rate Order'),
+                        onPressed: () => OrderReviewDialog.show(
+                          context,
+                          orderId: order.id,
+                          tokenNumber: order.tokenNumber,
+                          shopName: order.shopName,
+                        ),
+                      )
+                    else if (order.rating != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: 18,
+                            color: Colors.amber.shade600,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${order.rating}/5',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ],
                       ),
                   ],
                 ),
+                if (order.reviewComment != null &&
+                    order.reviewComment!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '"${order.reviewComment}"',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

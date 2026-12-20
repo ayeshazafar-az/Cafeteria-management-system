@@ -4,9 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../../core/providers/order_provider.dart';
 import '../../../core/utils/feedback_helper.dart';
+import '../widgets/order_review_dialog.dart';
 
 class StudentLiveTrackingScreen extends StatefulWidget {
-  const StudentLiveTrackingScreen({super.key});
+  final String? orderId;
+
+  const StudentLiveTrackingScreen({super.key, this.orderId});
 
   @override
   State<StudentLiveTrackingScreen> createState() =>
@@ -30,7 +33,7 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
     super.dispose();
   }
 
-  String _remainingTimeText(LocalOrder order) {
+  String _remainingTimeText(CafeteriaOrder order) {
     final status = order.status.toLowerCase();
     if (status == 'ready') return 'Ready at Counter!';
     if (status == 'completed') return 'Picked Up';
@@ -68,12 +71,17 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
     final primaryColor = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Live Order Tracking'),
-      ),
+      appBar: AppBar(title: const Text('Live Order Tracking')),
       body: Consumer<OrderProvider>(
         builder: (context, orderProvider, child) {
-          final activeOrders = orderProvider.activeOrders;
+          final activeOrders = orderProvider.allOrders.where((o) {
+            final s = o.status.toLowerCase();
+            final isActive = s != 'completed' && s != 'cancelled';
+            if (widget.orderId != null) {
+              return o.id == widget.orderId;
+            }
+            return isActive;
+          }).toList();
 
           if (activeOrders.isEmpty) {
             return Center(
@@ -118,6 +126,7 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
               final status = order.status.toLowerCase();
               final currentStep = _stepIndexForStatus(status);
               final isReady = status == 'ready';
+              final isCompleted = status == 'completed';
 
               return Card(
                 margin: const EdgeInsets.only(bottom: 16),
@@ -125,10 +134,10 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
                   side: BorderSide(
-                    color: isReady
+                    color: (isReady || isCompleted)
                         ? Colors.green
                         : primaryColor.withValues(alpha: 0.3),
-                    width: isReady ? 2 : 1,
+                    width: (isReady || isCompleted) ? 2 : 1,
                   ),
                 ),
                 child: Padding(
@@ -144,11 +153,13 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Token ${order.tokenNumber}',
+                                'Token #${order.tokenNumber}',
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
-                                  color: isReady ? Colors.green : primaryColor,
+                                  color: (isReady || isCompleted)
+                                      ? Colors.green
+                                      : primaryColor,
                                 ),
                               ),
                               Text(
@@ -166,7 +177,7 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: isReady
+                              color: (isReady || isCompleted)
                                   ? Colors.green.shade50
                                   : Colors.orange.shade50,
                               borderRadius: BorderRadius.circular(12),
@@ -174,11 +185,13 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                             child: Row(
                               children: [
                                 Icon(
-                                  isReady
+                                  (isReady || isCompleted)
                                       ? Icons.notifications_active_rounded
                                       : Icons.timer_outlined,
                                   size: 16,
-                                  color: isReady ? Colors.green : Colors.orange,
+                                  color: (isReady || isCompleted)
+                                      ? Colors.green
+                                      : Colors.orange,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -186,8 +199,9 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color:
-                                        isReady ? Colors.green : Colors.orange,
+                                    color: (isReady || isCompleted)
+                                        ? Colors.green
+                                        : Colors.orange,
                                   ),
                                 ),
                               ],
@@ -287,19 +301,26 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            onPressed: () {
+                            onPressed: () async {
                               FeedbackHelper.triggerSelectionClick();
-                              orderProvider.updateOrderStatus(
+                              await orderProvider.updateOrderStatus(
                                 order.id,
-                                'completed',
+                                'Completed',
                               );
+                              if (!context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Order ${order.tokenNumber} picked up! Moved to Order History.',
+                                    'Order #${order.tokenNumber} picked up! Moved to Order History.',
                                   ),
                                   backgroundColor: Colors.green,
                                 ),
+                              );
+                              await OrderReviewDialog.show(
+                                context,
+                                orderId: order.id,
+                                tokenNumber: order.tokenNumber,
+                                shopName: order.shopName,
                               );
                             },
                             icon: const Icon(Icons.done_all_rounded, size: 18),
@@ -309,6 +330,49 @@ class _StudentLiveTrackingScreenState extends State<StudentLiveTrackingScreen> {
                             ),
                           ),
                         ),
+                      ],
+
+                      if (isCompleted) ...[
+                        const SizedBox(height: 14),
+                        order.rating == null
+                            ? SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  icon: const Icon(Icons.star_rounded),
+                                  label: const Text('Rate This Order'),
+                                  onPressed: () => OrderReviewDialog.show(
+                                    context,
+                                    orderId: order.id,
+                                    tokenNumber: order.tokenNumber,
+                                    shopName: order.shopName,
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.star_rounded,
+                                      color: Colors.amber.shade700,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'You rated this order ${order.rating}/5 stars',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ],
                     ],
                   ),
