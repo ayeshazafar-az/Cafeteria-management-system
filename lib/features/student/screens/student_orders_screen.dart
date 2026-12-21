@@ -111,6 +111,49 @@ class _StudentOrdersList extends StatelessWidget {
     required this.statusColorResolver,
   });
 
+  Future<void> _confirmCancel(
+    BuildContext context,
+    CafeteriaOrder order,
+  ) async {
+    final shouldCancel = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Cancel Order?'),
+        content: Text(
+          'Cancel Token #${order.tokenNumber} from ${order.shopName}? The vendor has not started preparing it yet.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep Order'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Yes, Cancel'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldCancel == true && context.mounted) {
+      await context
+          .read<OrderProvider>()
+          .updateOrderStatus(order.id, 'Cancelled');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Order #${order.tokenNumber} cancelled.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -156,6 +199,8 @@ class _StudentOrdersList extends StatelessWidget {
         final order = orders[index];
         final statusColor = statusColorResolver(order.status);
         final isCompleted = order.status.toLowerCase() == 'completed';
+        final canCancel =
+            isActiveTab && order.status.toLowerCase() == 'placed';
 
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
@@ -235,6 +280,17 @@ class _StudentOrdersList extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
+                    if (canCancel) ...[
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                          side: const BorderSide(color: Colors.red),
+                        ),
+                        onPressed: () => _confirmCancel(context, order),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     if (isActiveTab)
                       ElevatedButton.icon(
                         icon: const Icon(Icons.timer_outlined, size: 18),
