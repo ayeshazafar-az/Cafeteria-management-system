@@ -56,6 +56,14 @@ class VendorAnalyticsScreen extends StatelessWidget {
     final avgOrderValue =
         validOrders.isNotEmpty ? totalRevenue / validOrders.length : 0.0;
 
+    // Aggregate real student ratings & reviews
+    final reviewedOrders =
+        stallOrders.where((o) => o.rating != null).toList();
+    final avgRating = reviewedOrders.isNotEmpty
+        ? reviewedOrders.fold<int>(0, (sum, o) => sum + (o.rating ?? 0)) /
+            reviewedOrders.length
+        : 0.0;
+
     // Aggregate top-selling dishes from real order line items
     final Map<String, _ItemSalesSummary> itemStats = {};
     for (final order in validOrders) {
@@ -87,7 +95,7 @@ class VendorAnalyticsScreen extends StatelessWidget {
           children: [
             Text('${stall.name} Analytics'),
             Text(
-              'Live sales & order performance',
+              'Live sales, ratings & order performance',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -132,6 +140,69 @@ class VendorAnalyticsScreen extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 14),
+
+          // Stall Star Rating Summary Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      Icons.star_rounded,
+                      color: Colors.amber.shade700,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          reviewedOrders.isEmpty
+                              ? 'No Ratings Yet'
+                              : '${avgRating.toStringAsFixed(1)} / 5.0',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          reviewedOrders.isEmpty
+                              ? 'Average student rating will appear after the first review.'
+                              : 'Based on ${reviewedOrders.length} student ${reviewedOrders.length == 1 ? 'review' : 'reviews'}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (reviewedOrders.isNotEmpty)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(5, (index) {
+                        final star = index + 1;
+                        return Icon(
+                          star <= avgRating.round()
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 18,
+                          color: Colors.amber.shade600,
+                        );
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
           const SizedBox(height: 22),
           Text(
             'Top Selling Dishes',
@@ -239,6 +310,95 @@ class VendorAnalyticsScreen extends StatelessWidget {
                           minHeight: 6,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+
+          const SizedBox(height: 22),
+          Text(
+            'Recent Student Reviews',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (reviewedOrders.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.rate_review_outlined,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'No student reviews yet. Ratings submitted after pickup will show up here.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...reviewedOrders.map((order) {
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Token #${order.tokenNumber}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const Spacer(),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(5, (index) {
+                              final star = index + 1;
+                              return Icon(
+                                star <= (order.rating ?? 0)
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                size: 16,
+                                color: Colors.amber.shade600,
+                              );
+                            }),
+                          ),
+                        ],
+                      ),
+                      if (order.reviewComment != null &&
+                          order.reviewComment!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          '"${order.reviewComment}"',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Rated ${order.rating}/5 stars (no comment left).',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
