@@ -4,8 +4,24 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/cafeteria_data_provider.dart';
 import '../../../core/providers/order_provider.dart';
 
-class VendorKdsScreen extends StatelessWidget {
+class VendorKdsScreen extends StatefulWidget {
   const VendorKdsScreen({super.key});
+
+  @override
+  State<VendorKdsScreen> createState() => _VendorKdsScreenState();
+}
+
+class _VendorKdsScreenState extends State<VendorKdsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _activeStatusFilter = 'All';
+  String _historyStatusFilter = 'All';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   String? _nextStatus(String currentStatus) {
     switch (currentStatus.toLowerCase()) {
@@ -48,6 +64,76 @@ class VendorKdsScreen extends StatelessWidget {
     }
   }
 
+  List<CafeteriaOrder> _applySearchAndFilter(
+    List<CafeteriaOrder> source,
+    String statusFilter,
+  ) {
+    final query = _searchQuery.trim().toLowerCase();
+    return source.where((order) {
+      final matchesStatus = statusFilter == 'All' ||
+          order.status.toLowerCase() == statusFilter.toLowerCase();
+
+      final matchesSearch = query.isEmpty ||
+          order.tokenNumber.toLowerCase().contains(query) ||
+          order.items.any((item) => item.name.toLowerCase().contains(query));
+
+      return matchesStatus && matchesSearch;
+    }).toList();
+  }
+
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (val) => setState(() => _searchQuery = val),
+        decoration: InputDecoration(
+          hintText: 'Search by token # or dish name...',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear_rounded),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterRow({
+    required List<String> options,
+    required String selectedValue,
+    required ValueChanged<String> onSelected,
+  }) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        scrollDirection: Axis.horizontal,
+        itemCount: options.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final option = options[index];
+          final isSelected = selectedValue == option;
+          return ChoiceChip(
+            label: Text(option),
+            selected: isSelected,
+            labelStyle: TextStyle(
+              color: isSelected ? Colors.white : theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+            onSelected: (_) => onSelected(option),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dataProvider = context.watch<CafeteriaDataProvider>();
@@ -78,7 +164,7 @@ class VendorKdsScreen extends StatelessWidget {
         )
         .toList();
 
-    final activeOrders = stallOrders
+    final allActiveOrders = stallOrders
         .where(
           (o) =>
               o.status.toLowerCase() != 'completed' &&
@@ -86,13 +172,18 @@ class VendorKdsScreen extends StatelessWidget {
         )
         .toList();
 
-    final completedOrders = stallOrders
+    final allHistoryOrders = stallOrders
         .where(
           (o) =>
               o.status.toLowerCase() == 'completed' ||
               o.status.toLowerCase() == 'cancelled',
         )
         .toList();
+
+    final filteredActive =
+        _applySearchAndFilter(allActiveOrders, _activeStatusFilter);
+    final filteredHistory =
+        _applySearchAndFilter(allHistoryOrders, _historyStatusFilter);
 
     return DefaultTabController(
       length: 2,
@@ -103,7 +194,7 @@ class VendorKdsScreen extends StatelessWidget {
             children: [
               Text('${stall.name} KDS'),
               Text(
-                '${activeOrders.length} active ${activeOrders.length == 1 ? 'order' : 'orders'}',
+                '${allActiveOrders.length} active ${allActiveOrders.length == 1 ? 'order' : 'orders'}',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -112,32 +203,67 @@ class VendorKdsScreen extends StatelessWidget {
           ),
           bottom: TabBar(
             tabs: [
-              Tab(text: 'Active (${activeOrders.length})'),
-              Tab(text: 'History (${completedOrders.length})'),
+              Tab(text: 'Active (${allActiveOrders.length})'),
+              Tab(text: 'History (${allHistoryOrders.length})'),
             ],
           ),
         ),
         body: TabBarView(
           children: [
-            _OrderTicketList(
-              orders: activeOrders,
-              emptyTitle: 'No Active Kitchen Tickets',
-              emptySubtitle:
-                  'Live orders placed by students for ${stall.name} will appear here automatically.',
-              isActiveTab: true,
-              nextStatusResolver: _nextStatus,
-              nextActionResolver: _nextActionLabel,
-              statusColorResolver: _statusColor,
+            // TAB 1: ACTIVE QUEUE WITH SEARCH + STATUS CHIPS
+            Column(
+              children: [
+                _buildSearchBar(),
+                _buildFilterRow(
+                  options: const ['All', 'Placed', 'Preparing', 'Ready'],
+                  selectedValue: _activeStatusFilter,
+                  onSelected: (val) =>
+                      setState(() => _activeStatusFilter = val),
+                ),
+                Expanded(
+                  child: _OrderTicketList(
+                    orders: filteredActive,
+                    emptyTitle: allActiveOrders.isEmpty
+                        ? 'No Active Kitchen Tickets'
+                        : 'No Matching Orders',
+                    emptySubtitle: allActiveOrders.isEmpty
+                        ? 'Live orders placed by students for ${stall.name} will appear here automatically.'
+                        : 'Try clearing your token search or switching the status filter.',
+                    isActiveTab: true,
+                    nextStatusResolver: _nextStatus,
+                    nextActionResolver: _nextActionLabel,
+                    statusColorResolver: _statusColor,
+                  ),
+                ),
+              ],
             ),
-            _OrderTicketList(
-              orders: completedOrders,
-              emptyTitle: 'No Completed Orders Yet',
-              emptySubtitle:
-                  'Orders you complete or cancel will be logged here.',
-              isActiveTab: false,
-              nextStatusResolver: _nextStatus,
-              nextActionResolver: _nextActionLabel,
-              statusColorResolver: _statusColor,
+
+            // TAB 2: ORDER HISTORY WITH SEARCH + STATUS CHIPS
+            Column(
+              children: [
+                _buildSearchBar(),
+                _buildFilterRow(
+                  options: const ['All', 'Completed', 'Cancelled'],
+                  selectedValue: _historyStatusFilter,
+                  onSelected: (val) =>
+                      setState(() => _historyStatusFilter = val),
+                ),
+                Expanded(
+                  child: _OrderTicketList(
+                    orders: filteredHistory,
+                    emptyTitle: allHistoryOrders.isEmpty
+                        ? 'No Completed Orders Yet'
+                        : 'No Matching History',
+                    emptySubtitle: allHistoryOrders.isEmpty
+                        ? 'Orders you complete or cancel will be logged here.'
+                        : 'Try clearing your token search or switching the status filter.',
+                    isActiveTab: false,
+                    nextStatusResolver: _nextStatus,
+                    nextActionResolver: _nextActionLabel,
+                    statusColorResolver: _statusColor,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -147,7 +273,7 @@ class VendorKdsScreen extends StatelessWidget {
 }
 
 class _OrderTicketList extends StatelessWidget {
-  final List<dynamic> orders;
+  final List<CafeteriaOrder> orders;
   final String emptyTitle;
   final String emptySubtitle;
   final bool isActiveTab;
@@ -202,7 +328,7 @@ class _OrderTicketList extends StatelessWidget {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       itemCount: orders.length,
       itemBuilder: (context, index) {
         final order = orders[index];
@@ -251,7 +377,7 @@ class _OrderTicketList extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const Divider(height: 18),
-                ...order.items.map<Widget>(
+                ...order.items.map(
                   (item) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(
