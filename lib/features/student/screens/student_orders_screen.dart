@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/cafeteria_data_provider.dart';
+import '../../../core/providers/cart_provider.dart';
 import '../../../core/providers/order_provider.dart';
 import '../widgets/order_review_dialog.dart';
 import 'student_live_tracking_screen.dart';
@@ -152,6 +153,38 @@ class _StudentOrdersList extends StatelessWidget {
         ),
       );
     }
+  }
+
+  void _reorderToCart(BuildContext context, CafeteriaOrder order) {
+    final cartProvider = context.read<CartProvider>();
+    final dataProvider = context.read<CafeteriaDataProvider>();
+
+    final matchingStall = dataProvider.approvedStalls.where(
+      (s) => s.name.toLowerCase() == order.shopName.toLowerCase(),
+    );
+    final shopId = matchingStall.isNotEmpty
+        ? matchingStall.first.id
+        : order.shopName.toLowerCase().replaceAll(' ', '_');
+
+    for (final item in order.items) {
+      for (int i = 0; i < item.quantity; i++) {
+        cartProvider.addItem(
+          shopId: shopId,
+          shopName: order.shopName,
+          itemId: item.id,
+          name: item.name,
+          price: item.price,
+        );
+      }
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Added ${order.items.length} ${order.items.length == 1 ? 'item' : 'items'} from ${order.shopName} to your cart!',
+        ),
+      ),
+    );
   }
 
   @override
@@ -306,37 +339,48 @@ class _StudentOrdersList extends StatelessWidget {
                           );
                         },
                       )
-                    else if (isCompleted && order.rating == null)
+                    else ...[
                       OutlinedButton.icon(
-                        icon: Icon(
-                          Icons.star_outline_rounded,
-                          size: 18,
-                          color: Colors.amber.shade700,
-                        ),
-                        label: const Text('Rate Order'),
-                        onPressed: () => OrderReviewDialog.show(
-                          context,
-                          orderId: order.id,
-                          tokenNumber: order.tokenNumber,
-                          shopName: order.shopName,
-                        ),
-                      )
-                    else if (order.rating != null)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.star_rounded,
-                            size: 18,
-                            color: Colors.amber.shade600,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${order.rating}/5',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                        icon: const Icon(Icons.replay_rounded, size: 18),
+                        label: const Text('Reorder'),
+                        onPressed: () => _reorderToCart(context, order),
                       ),
+                      if (isCompleted && order.rating == null) ...[
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          icon: Icon(
+                            Icons.star_outline_rounded,
+                            size: 18,
+                            color: Colors.amber.shade200,
+                          ),
+                          label: const Text('Rate'),
+                          onPressed: () => OrderReviewDialog.show(
+                            context,
+                            orderId: order.id,
+                            tokenNumber: order.tokenNumber,
+                            shopName: order.shopName,
+                          ),
+                        ),
+                      ] else if (order.rating != null) ...[
+                        const SizedBox(width: 10),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              size: 18,
+                              color: Colors.amber.shade600,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${order.rating}/5',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
                   ],
                 ),
                 if (order.reviewComment != null &&
