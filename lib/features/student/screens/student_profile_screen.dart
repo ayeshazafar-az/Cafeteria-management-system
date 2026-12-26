@@ -6,6 +6,7 @@ import '../../../core/providers/favorites_provider.dart';
 import '../../../core/providers/order_provider.dart';
 import '../../../core/providers/theme_provider.dart';
 import '../../auth/screens/auth_screen.dart';
+import 'student_favorites_screen.dart';
 
 class StudentProfileScreen extends StatelessWidget {
   const StudentProfileScreen({super.key});
@@ -17,6 +18,13 @@ class StudentProfileScreen extends StatelessWidget {
       context,
       MaterialPageRoute(builder: (_) => const AuthScreen()),
       (route) => false,
+    );
+  }
+
+  void _openFavorites(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const StudentFavoritesScreen()),
     );
   }
 
@@ -121,6 +129,7 @@ class StudentProfileScreen extends StatelessWidget {
                           label: 'Saved Dishes',
                           value: '$totalFavorites',
                           accentColor: Colors.red.shade600,
+                          onTap: () => _openFavorites(context),
                         ),
                       ),
                     ],
@@ -131,23 +140,44 @@ class StudentProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Card(
-            child: Consumer<ThemeProvider>(
-              builder: (context, themeProvider, _) {
-                final isDark = themeProvider.themeMode == ThemeMode.dark;
-                return SwitchListTile(
-                  secondary: Icon(
-                    isDark
-                        ? Icons.dark_mode_rounded
-                        : Icons.light_mode_outlined,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    Icons.favorite_rounded,
+                    color: Colors.red.shade600,
                   ),
-                  title: const Text('Dark Theme'),
+                  title: const Text('Saved Dishes'),
                   subtitle: Text(
-                    isDark ? 'Deep Navy mode active' : 'Soft Frost mode active',
+                    totalFavorites == 0
+                        ? 'Bookmark your go-to meals for quick ordering'
+                        : '$totalFavorites ${totalFavorites == 1 ? 'dish' : 'dishes'} saved to favorites',
                   ),
-                  value: isDark,
-                  onChanged: (val) => themeProvider.toggleTheme(val),
-                );
-              },
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _openFavorites(context),
+                ),
+                const Divider(height: 1),
+                Consumer<ThemeProvider>(
+                  builder: (context, themeProvider, _) {
+                    final isDark = themeProvider.themeMode == ThemeMode.dark;
+                    return SwitchListTile(
+                      secondary: Icon(
+                        isDark
+                            ? Icons.dark_mode_rounded
+                            : Icons.light_mode_outlined,
+                      ),
+                      title: const Text('Dark Theme'),
+                      subtitle: Text(
+                        isDark
+                            ? 'Deep Navy mode active'
+                            : 'Soft Frost mode active',
+                      ),
+                      value: isDark,
+                      onChanged: (val) => themeProvider.toggleTheme(val),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 18),
@@ -172,17 +202,19 @@ class _StatTile extends StatelessWidget {
   final String label;
   final String value;
   final Color accentColor;
+  final VoidCallback? onTap;
 
   const _StatTile({
     required this.icon,
     required this.label,
     required this.value,
     required this.accentColor,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final content = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: accentColor.withValues(alpha: 0.08),
@@ -191,7 +223,18 @@ class _StatTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: accentColor, size: 22),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(icon, color: accentColor, size: 22),
+              if (onTap != null)
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 13,
+                  color: accentColor.withValues(alpha: 0.8),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(
             value,
@@ -206,6 +249,17 @@ class _StatTile extends StatelessWidget {
                 ),
           ),
         ],
+      ),
+    );
+
+    if (onTap == null) return content;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: content,
       ),
     );
   }
