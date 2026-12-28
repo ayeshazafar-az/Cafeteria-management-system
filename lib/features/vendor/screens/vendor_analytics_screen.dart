@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/providers/cafeteria_data_provider.dart';
 import '../../../core/providers/order_provider.dart';
+import '../../../core/widgets/interactive_widgets.dart';
 
 class VendorAnalyticsScreen extends StatelessWidget {
   const VendorAnalyticsScreen({super.key});
@@ -425,8 +426,9 @@ class _AnalyticsKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
+    return TapScale(
+      child: Card(
+        child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,6 +454,7 @@ class _AnalyticsKpiCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
