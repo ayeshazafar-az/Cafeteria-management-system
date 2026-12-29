@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/favorites_provider.dart';
+import '../../../core/widgets/interactive_widgets.dart';
 import '../widgets/dish_customization_sheet.dart';
 import '../widgets/floating_cart_bar.dart';
 
@@ -81,9 +82,11 @@ class StudentFavoritesScreen extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final dish = favorites[index];
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: Padding(
+                    return TapScale(
+                      onTap: () => _openCustomization(context, dish),
+                      child: Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,6 +183,7 @@ class StudentFavoritesScreen extends StatelessWidget {
                             ),
                           ],
                         ),
+                      ),
                       ),
                     );
                   },
