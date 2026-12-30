@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/cafeteria_data_provider.dart';
 import '../../../core/providers/cart_provider.dart';
 import '../../../core/providers/order_provider.dart';
+import '../../../core/widgets/interactive_widgets.dart';
 import '../widgets/order_review_dialog.dart';
 import 'student_live_tracking_screen.dart';
 
@@ -235,9 +236,22 @@ class _StudentOrdersList extends StatelessWidget {
         final canCancel =
             isActiveTab && order.status.toLowerCase() == 'placed';
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
+        return TapScale(
+          onTap: isActiveTab
+              ? () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentLiveTrackingScreen(
+                        orderId: order.id,
+                      ),
+                    ),
+                  );
+                }
+              : null,
+          child: Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,6 +417,7 @@ class _StudentOrdersList extends StatelessWidget {
                 ],
               ],
             ),
+          ),
           ),
         );
       },
