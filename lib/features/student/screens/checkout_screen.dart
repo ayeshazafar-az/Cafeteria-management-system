@@ -36,13 +36,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final orderProvider = Provider.of<OrderProvider>(context, listen: false);
     final cartProvider = Provider.of<CartProvider>(context, listen: false);
 
-    final List<LocalOrderItem> orderItems = [];
+    final List<OrderLineItem> orderItems = [];
     widget.cart.forEach((itemId, quantity) {
       final item = widget.dynamicMenuItems.firstWhere(
         (e) => e.id == itemId,
       );
       orderItems.add(
-        LocalOrderItem(
+        OrderLineItem(
+          id: item.id,
           name: item.name,
           quantity: quantity,
           price: item.price,
@@ -52,11 +53,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final token = orderProvider.placeOrder(
       shopName: widget.shopName,
-      studentName: 'Ayesha Zafar',
       items: orderItems,
       totalAmount: widget.totalPrice,
       paymentMethod: selectedPaymentMethod,
-      specialInstructions: notesController.text.trim(),
     );
 
     cartProvider.clearCart();

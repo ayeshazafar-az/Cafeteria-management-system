@@ -2,123 +2,165 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/cart_provider.dart';
-import '../screens/student_checkout_screen.dart';
+import '../screens/checkout_screen.dart';
 
 class FloatingCartBar extends StatelessWidget {
-  const FloatingCartBar({super.key});
+  final VoidCallback? onTapOverride;
 
-  Future<void> _confirmClearCart(
-    BuildContext context,
-    CartProvider cartProvider,
-  ) async {
-    final shouldClear = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Clear Cart?'),
-        content: Text(
-          'Remove all ${cartProvider.itemCount} ${cartProvider.itemCount == 1 ? 'item' : 'items'} from your cart?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Keep'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Clear'),
-          ),
-        ],
-      ),
-    );
-
-    if (shouldClear == true) {
-      cartProvider.clearCart();
-    }
-  }
+  const FloatingCartBar({
+    super.key,
+    this.onTapOverride,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final cartProvider = context.watch<CartProvider>();
-    if (cartProvider.itemCount == 0) return const SizedBox.shrink();
+    final primaryColor = Theme.of(context).colorScheme.primary;
 
-    final theme = Theme.of(context);
-    final primaryColor = theme.colorScheme.primary;
+    return Consumer<CartProvider>(
+      builder: (context, cartProvider, child) {
+        final items = cartProvider.items.values.toList();
+        final totalCount = items.fold<int>(
+          0,
+          (sum, item) => sum + item.quantity,
+        );
+        final totalPrice = items.fold<double>(
+          0.0,
+          (sum, item) => sum + (item.price * item.quantity),
+        );
+        final shopName =
+            items.isNotEmpty ? items.first.shopName : 'Campus Cafeteria';
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: primaryColor,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: 'Clear cart',
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
-              onPressed: () => _confirmClearCart(context, cartProvider),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${cartProvider.itemCount} ${cartProvider.itemCount == 1 ? 'item' : 'items'} in cart',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
-                  ),
-                  Text(
-                    'PKR ${cartProvider.totalAmount.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: primaryColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const StudentCheckoutScreen(),
-                  ),
-                );
+        final cartQtyMap = {
+          for (final item in items) item.id: item.quantity,
+        };
+        final dynamicMenuItems = items
+            .map(
+              (item) => {
+                'id': item.id,
+                'name': item.name,
+                'price': item.price,
+                'shopId': item.shopId,
+                'shopName': item.shopName,
               },
-              child: const Text(
-                'Checkout',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-      ),
+            )
+            .toList();
+
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 280),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 1.1),
+                end: Offset.zero,
+              ).animate(animation),
+              child: FadeTransition(opacity: animation, child: child),
+            );
+          },
+          child: totalCount == 0
+              ? const SizedBox.shrink(key: ValueKey('empty_cart_bar'))
+              : SafeArea(
+                  key: const ValueKey('active_cart_bar'),
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: Material(
+                      elevation: 6,
+                      shadowColor: primaryColor.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(16),
+                      color: primaryColor,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onTapOverride ??
+                            () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => CheckoutScreen(
+                                    cart: cartQtyMap,
+                                    shopName: shopName,
+                                    dynamicMenuItems: dynamicMenuItems,
+                                    totalPrice: totalPrice,
+                                  ),
+                                ),
+                              );
+                            },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 13,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '$totalCount ${totalCount == 1 ? 'Item' : 'Items'}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'View Cart & Checkout',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    Text(
+                                      shopName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.85),
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                'PKR ${totalPrice.toStringAsFixed(0)}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.arrow_forward_ios_rounded,
+                                color: Colors.white,
+                                size: 15,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        );
+      },
     );
   }
 }

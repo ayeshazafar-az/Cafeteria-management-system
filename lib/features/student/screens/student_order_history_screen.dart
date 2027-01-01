@@ -16,7 +16,7 @@ class StudentOrderHistoryScreen extends StatefulWidget {
 class _StudentOrderHistoryScreenState extends State<StudentOrderHistoryScreen> {
   final Set<String> _ratedOrderIds = {};
 
-  Future<void> _openRatingDialog(LocalOrder order) async {
+  Future<void> _openRatingDialog(CafeteriaOrder order) async {
     await showDialog(
       context: context,
       builder: (context) => OrderRatingDialog(
@@ -31,7 +31,7 @@ class _StudentOrderHistoryScreenState extends State<StudentOrderHistoryScreen> {
     });
   }
 
-  void _reorderItems(LocalOrder order) {
+  void _reorderItems(CafeteriaOrder order) {
     final cartProvider = Provider.of<CartProvider>(context, listen: false);
     for (final item in order.items) {
       for (int i = 0; i < item.quantity; i++) {

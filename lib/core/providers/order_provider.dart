@@ -118,6 +118,8 @@ class OrderProvider extends ChangeNotifier {
     loadOrders();
   }
 
+  List<CafeteriaOrder> get activeOrders => _orders.where((o) => o.status.toLowerCase() != 'completed' && o.status.toLowerCase() != 'cancelled').toList();
+
   List<CafeteriaOrder> get allOrders => List.unmodifiable(_orders);
 
   CafeteriaOrder? getOrderById(String orderId) {

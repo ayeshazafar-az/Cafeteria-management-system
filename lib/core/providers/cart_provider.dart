@@ -52,6 +52,8 @@ class CartProvider extends ChangeNotifier {
   int get totalItems =>
       _items.values.fold<int>(0, (sum, item) => sum + item.quantity);
 
+  int get itemCount => _items.values.fold(0, (sum, item) => sum + item.quantity);
+
   double get totalAmount => _items.values.fold<double>(
     0.0,
     (sum, item) => sum + (item.price * item.quantity),
